@@ -839,75 +839,79 @@ export function ParkingMap({
           sheetExpanded ? "bottom-[calc(55dvh+0.75rem)]" : "bottom-[5rem]"
         }`}
       >
-        <button
-          type="button"
-          onClick={() => setLegendOpen(!legendVisible)}
-          aria-expanded={legendVisible}
-          aria-controls="legenda-peta"
-          className="flex min-h-10 cursor-pointer items-center gap-2 border bg-background px-3 text-sm font-medium text-foreground shadow-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Layers className="size-4" aria-hidden />
-          Legenda
-          <ChevronDown
-            className={`size-4 transition-transform ${legendVisible ? "" : "-rotate-90"}`}
-            aria-hidden
-          />
-        </button>
-        <aside
-          id="legenda-peta"
+        <section
           aria-label="Legenda peta"
-          hidden={!legendVisible}
-          className="w-48 flex-col gap-2 rounded-xl border bg-background/95 px-3 py-2.5 text-xs shadow-md backdrop-blur-md data-[open=true]:flex"
-          data-open={legendVisible}
+          className="w-48 overflow-hidden rounded-xl border bg-background/95 text-xs shadow-md backdrop-blur-md"
         >
-          <LegendGroup title="Parkir">
-            <LegendItem
-              swatch={
-                <span className="inline-block size-2.5 rounded-full bg-teal-700" />
-              }
-              label="Gedung / pelataran"
+          <button
+            type="button"
+            onClick={() => setLegendOpen(!legendVisible)}
+            aria-expanded={legendVisible}
+            aria-controls="legenda-peta"
+            className="flex min-h-10 w-full cursor-pointer items-center gap-2 px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          >
+            <Layers className="size-4 shrink-0" aria-hidden />
+            <span className="flex-1 text-left">Legenda</span>
+            <ChevronDown
+              className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${legendVisible ? "" : "rotate-180"}`}
+              aria-hidden
             />
-            <LegendItem
-              swatch={
-                <span className="inline-block size-2.5 rounded-full bg-sky-600" />
-              }
-              label="TPE resmi"
-            />
-            <LegendItem
-              swatch={
-                <span className="inline-block size-2.5 rounded-full bg-orange-700" />
-              }
-              label="Khusus motor"
-            />
-          </LegendGroup>
-          <LegendGroup title="Rambu">
-            <LegendItem
-              swatch={
-                <span className="inline-block size-2.5 rounded-full border-2 border-red-600 bg-white" />
-              }
-              label="P / S coret"
-            />
-          </LegendGroup>
-          {showZones && (
-            <LegendGroup title="Zona tarif">
-              {(["pusat", "penyangga", "pinggiran"] as const).map((z) => (
-                <LegendItem
-                  key={z}
-                  swatch={
-                    <span
-                      className="inline-block size-3 rounded-sm border"
-                      style={{
-                        background: `${ZONE_METADATA[z].color}55`,
-                        borderColor: ZONE_METADATA[z].color,
-                      }}
-                    />
-                  }
-                  label={`Zona ${z}`}
-                />
-              ))}
+          </button>
+          <div
+            id="legenda-peta"
+            hidden={!legendVisible}
+            data-open={legendVisible}
+            className="flex-col gap-2 border-t px-3 py-2.5 data-[open=true]:flex"
+          >
+            <LegendGroup title="Parkir">
+              <LegendItem
+                swatch={
+                  <span className="inline-block size-2.5 rounded-full bg-teal-700" />
+                }
+                label="Gedung / pelataran"
+              />
+              <LegendItem
+                swatch={
+                  <span className="inline-block size-2.5 rounded-full bg-sky-600" />
+                }
+                label="TPE resmi"
+              />
+              <LegendItem
+                swatch={
+                  <span className="inline-block size-2.5 rounded-full bg-orange-700" />
+                }
+                label="Khusus motor"
+              />
             </LegendGroup>
-          )}
-        </aside>
+            <LegendGroup title="Rambu">
+              <LegendItem
+                swatch={
+                  <span className="inline-block size-2.5 rounded-full border-2 border-red-600 bg-white" />
+                }
+                label="P / S coret"
+              />
+            </LegendGroup>
+            {showZones && (
+              <LegendGroup title="Zona tarif">
+                {(["pusat", "penyangga", "pinggiran"] as const).map((z) => (
+                  <LegendItem
+                    key={z}
+                    swatch={
+                      <span
+                        className="inline-block size-3 rounded-sm border"
+                        style={{
+                          background: `${ZONE_METADATA[z].color}55`,
+                          borderColor: ZONE_METADATA[z].color,
+                        }}
+                      />
+                    }
+                    label={`Zona ${z}`}
+                  />
+                ))}
+              </LegendGroup>
+            )}
+          </div>
+        </section>
       </div>
 
       <MapScale
