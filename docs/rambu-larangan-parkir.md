@@ -20,7 +20,7 @@ Permenhub PM 13 Tahun 2014 tentang Rambu Lalu Lintas, Pasal 42: larangan parkir 
 ## Temuan penelusuran sumber data
 
 - **OpenStreetMap:** data tiang rambu larangan parkir/berhenti di Kota Bandung praktis tidak ada (tidak ditemukan titik `traffic_sign` dengan jenis P/S coret). Yang ada hanya garis jalan dan sebagian tag `parking:lane` atau `parking:condition`, itu pun jarang.
-- **OpenData Bandung:** tidak ada dataset lokasi rambu.
+- **OpenData Bandung:** dataset lokasi rambu belum ditemukan (pencarian katalog belum menyeluruh; perlu dicek ulang).
 - Karena itu aplikasi tidak bisa menghitung otomatis; data harus datang dari warga atau dari instansi.
 
 ## Kemungkinan pengembangan
@@ -30,6 +30,6 @@ Permenhub PM 13 Tahun 2014 tentang Rambu Lalu Lintas, Pasal 42: larangan parkir 
 3. **Pemetaan di OSM:** ajak kontributor menandai rambu dengan `traffic_sign=*` atau `traffic_sign:forward` agar semua orang ikut memakai. Panduan singkat bisa ditambahkan di footer kontribusi.
 4. **Garis mengikuti jalan:** sekarang garis lurus. Bisa dipotong mengikuti geometri jalan OSM (snap ke jalan terdekat), sehingga tidak memotong bangunan di tikungan.
 5. **Peringatan di sekitar tujuan:** pakai garis jangkauan untuk memberi tahu "tujuan Anda berada dalam jangkauan rambu larangan" dan menandai tempat parkir terdekat yang berada di dalamnya.
-6. **Verifikasi laporan:** tombol Akurat/Hoaks untuk laporan rambu, seperti pada laporan tempat parkir, dan sembunyikan laporan yang dibantah.
+6. **Verifikasi laporan rambu:** popup rambu belum punya tombol Akurat/Hoaks seperti laporan tempat parkir. Tambahkan, lalu sembunyikan laporan yang dibantah.
 7. **Pembaruan berkala:** rambu bisa dicabut atau dipindah, jadi tampilkan usia laporan dan sembunyikan yang lama tanpa konfirmasi.
 8. **Arah dari kompas atau peta:** ganti pilihan 8 arah dengan menggambar arah langsung di peta atau memakai kompas perangkat.

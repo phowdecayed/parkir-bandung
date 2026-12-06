@@ -280,14 +280,14 @@ export function ReportSignDialog({
                   />
                 </div>
               )}
-              <p
-                id="extentM-hint"
-                className="text-xs text-muted-foreground sm:col-span-2"
-              >
-                Berlaku {DEFAULT_SIGN_EXTENT_M} m searah lalu lintas atau sesuai
-                papan tambahan (PM 13/2014 Pasal 42). Isi {MIN_SIGN_EXTENT_M}
-                sampai {MAX_SIGN_EXTENT_M} m bila ada papan.
-              </p>
+              {heading !== "tidak" && (
+                <p
+                  id="extentM-hint"
+                  className="text-xs text-muted-foreground sm:col-span-2"
+                >
+                  {`Berlaku ${DEFAULT_SIGN_EXTENT_M} m searah lalu lintas atau sesuai papan tambahan (PM 13/2014 Pasal 42). Jarak papan: ${MIN_SIGN_EXTENT_M} sampai ${MAX_SIGN_EXTENT_M} m.`}
+                </p>
+              )}
             </div>
           )}
 
