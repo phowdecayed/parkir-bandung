@@ -68,6 +68,7 @@ export function ReportSignDialog({
   const [notes, setNotes] = useState("");
   const [heading, setHeading] = useState<string>("tidak");
   const [extent, setExtent] = useState("");
+  const [amount, setAmount] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -137,6 +138,9 @@ export function ReportSignDialog({
         formData.append("headingDeg", heading);
         if (extent.trim()) formData.append("extentM", extent.trim());
       }
+      if (signType === "jukir_liar" && amount.trim()) {
+        formData.append("amountCharged", amount.trim());
+      }
       formData.append("photo", file);
 
       const res = await fetch("/api/reports", {
@@ -160,6 +164,7 @@ export function ReportSignDialog({
       setStreetName("");
       setHeading("tidak");
       setExtent("");
+      setAmount("");
     } catch {
       setError("Terjadi kesalahan jaringan saat mengirim laporan.");
     } finally {
@@ -233,6 +238,23 @@ export function ReportSignDialog({
               </Select>
             </div>
           </div>
+
+          {signType === "jukir_liar" && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="amountCharged" className="text-xs font-medium">
+                Jumlah yang ditagih, rupiah (Opsional)
+              </label>
+              <Input
+                id="amountCharged"
+                inputMode="numeric"
+                value={amount}
+                onChange={(e) =>
+                  setAmount(e.target.value.replace(/\D/g, "").slice(0, 7))
+                }
+                placeholder="Mis. 5000"
+              />
+            </div>
+          )}
 
           {isParkStopSign && (
             <div className="grid gap-3 border bg-muted/25 p-3 sm:grid-cols-2">

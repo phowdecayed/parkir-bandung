@@ -12,7 +12,7 @@ import {
 } from "@/lib/upload-validation";
 
 const REPORT_COLUMNS =
-  "id, sign_type, vehicle_scope, lat, lng, street_name, notes, photo_url, status, confirmations_count, removals_count, created_at, heading_deg, extent_m";
+  "id, sign_type, vehicle_scope, lat, lng, street_name, notes, photo_url, status, confirmations_count, removals_count, created_at, heading_deg, extent_m, amount_charged";
 
 interface ReportRow {
   id: string;
@@ -29,6 +29,7 @@ interface ReportRow {
   created_at: string;
   heading_deg: number | null;
   extent_m: number | null;
+  amount_charged: number | null;
 }
 
 function rowToSignReport(row: ReportRow): SignReportRecord {
@@ -47,6 +48,7 @@ function rowToSignReport(row: ReportRow): SignReportRecord {
     createdAt: row.created_at,
     headingDeg: row.heading_deg,
     extentM: row.extent_m,
+    amountCharged: row.amount_charged,
   };
 }
 
@@ -99,6 +101,7 @@ export async function POST(request: Request) {
     const notes = String(formData.get("notes") ?? "");
     const headingDeg = formData.get("headingDeg");
     const extentM = formData.get("extentM");
+    const amountCharged = formData.get("amountCharged");
 
     const metaCheck = validateReportMetadata({
       signType,
@@ -109,6 +112,7 @@ export async function POST(request: Request) {
       notes,
       headingDeg,
       extentM,
+      amountCharged,
     });
     if (!metaCheck.ok) {
       return NextResponse.json({ error: metaCheck.message }, { status: 400 });
@@ -148,6 +152,7 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
         headingDeg: metaCheck.headingDeg,
         extentM: metaCheck.extentM,
+        amountCharged: metaCheck.amountCharged,
       };
       return NextResponse.json(
         {
@@ -197,6 +202,7 @@ export async function POST(request: Request) {
         removals_count: 0,
         heading_deg: metaCheck.headingDeg,
         extent_m: metaCheck.extentM,
+        amount_charged: metaCheck.amountCharged,
       })
       .select(REPORT_COLUMNS)
       .single();

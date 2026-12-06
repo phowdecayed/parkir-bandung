@@ -6,6 +6,7 @@ import {
   validateSignExtent,
 } from "@/lib/sign-extent";
 import { haversineMeters } from "@/lib/geo";
+import { validateAmountCharged } from "@/lib/upload-validation";
 
 describe("sign-extent", () => {
   it("titik tujuan berjarak sesuai dan searah kompas", () => {
@@ -74,5 +75,28 @@ describe("sign-extent", () => {
     expect(validateSignExtent("p_coret", "90", "2").ok).toBe(false);
     expect(validateSignExtent("p_coret", "90", "9999").ok).toBe(false);
     expect(validateSignExtent("p_coret", "90", "12.5").ok).toBe(false);
+  });
+});
+
+describe("validateAmountCharged", () => {
+  it("hanya berlaku untuk jukir liar dan menerima kosong", () => {
+    expect(validateAmountCharged("p_coret", "5000")).toEqual({
+      ok: true,
+      amountCharged: null,
+    });
+    expect(validateAmountCharged("jukir_liar", "")).toEqual({
+      ok: true,
+      amountCharged: null,
+    });
+    expect(validateAmountCharged("jukir_liar", "5000")).toEqual({
+      ok: true,
+      amountCharged: 5000,
+    });
+  });
+
+  it("menolak angka tidak wajar", () => {
+    for (const v of ["-1", "5.5", "abc", "1000001", "1e3"]) {
+      expect(validateAmountCharged("jukir_liar", v).ok, v).toBe(false);
+    }
   });
 });

@@ -35,6 +35,8 @@ export interface SignReportRecord {
   headingDeg?: number | null;
   /** Jarak berlaku dari papan tambahan (m); null berarti baku 30 m. */
   extentM?: number | null;
+  /** Jumlah yang ditagih jukir liar (rupiah); null bila tidak diisi. */
+  amountCharged?: number | null;
 }
 
 /**

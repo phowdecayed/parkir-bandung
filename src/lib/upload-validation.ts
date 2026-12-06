@@ -179,6 +179,7 @@ export interface ReportMetadataInput {
   notes?: string;
   headingDeg?: unknown;
   extentM?: unknown;
+  amountCharged?: unknown;
 }
 
 export function validateReportMetadata(input: ReportMetadataInput):
@@ -190,6 +191,7 @@ export function validateReportMetadata(input: ReportMetadataInput):
       notes: string;
       headingDeg: number | null;
       extentM: number | null;
+      amountCharged: number | null;
     }
   | { ok: false; message: string } {
   if (!SIGN_TYPES.includes(input.signType as SignType)) {
@@ -218,6 +220,9 @@ export function validateReportMetadata(input: ReportMetadataInput):
   );
   if (!extent.ok) return { ok: false, message: extent.message };
 
+  const amount = validateAmountCharged(input.signType, input.amountCharged);
+  if (!amount.ok) return { ok: false, message: amount.message };
+
   const streetName = cleanText(input.streetName, 120);
   const notes = cleanText(input.notes, 300);
 
@@ -229,5 +234,32 @@ export function validateReportMetadata(input: ReportMetadataInput):
     notes,
     headingDeg: extent.headingDeg,
     extentM: extent.extentM,
+    amountCharged: amount.amountCharged,
   };
+}
+
+export const MAX_AMOUNT_CHARGED = 1_000_000;
+
+/** Jumlah yang ditagih (rupiah) hanya berlaku untuk laporan jukir liar; kosong menjadi null. */
+export function validateAmountCharged(
+  signType: string,
+  raw: unknown,
+): { ok: true; amountCharged: number | null } | { ok: false; message: string } {
+  if (signType !== "jukir_liar") return { ok: true, amountCharged: null };
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return { ok: true, amountCharged: null };
+  }
+  const text = String(raw).trim();
+  const value = Number(text);
+  if (
+    !/^\d+$/.test(text) ||
+    !Number.isSafeInteger(value) ||
+    value > MAX_AMOUNT_CHARGED
+  ) {
+    return {
+      ok: false,
+      message: `Jumlah tagihan harus bilangan bulat rupiah 0 sampai ${MAX_AMOUNT_CHARGED.toLocaleString("id-ID")}.`,
+    };
+  }
+  return { ok: true, amountCharged: value };
 }

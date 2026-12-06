@@ -14,7 +14,7 @@ import { KOTA_BANDUNG_BOUNDARY } from "@/lib/geo";
 import zoneStreets from "@/data/zone-streets.json";
 import zoneAreas from "@/data/zone-areas.json";
 import type { RestrictedCorridor, SignReportRecord } from "@/data/bandung-seed";
-import { ZONE_METADATA, type ZoneId } from "@/lib/regulations";
+import { ZONE_METADATA, formatRupiah, type ZoneId } from "@/lib/regulations";
 
 // Turbopack tidak otomatis menemukan web worker MapLibre; tanpa ini source GeoJSON
 // (zona, koridor, rute) tidak pernah dimuat ("Worker failed to load").
@@ -805,6 +805,12 @@ export function ParkingMap({
         reach.style.cssText = "margin-top:4px;color:#475569;";
         reach.textContent = `Larangan berlaku ${rep.extentM ?? DEFAULT_SIGN_EXTENT_M} m searah lalu lintas${rep.extentM ? " (papan tambahan)" : ""}.`;
         box.appendChild(reach);
+      }
+      if (typeof rep.amountCharged === "number") {
+        const amount = document.createElement("div");
+        amount.style.cssText = "margin-top:4px;color:#475569;";
+        amount.textContent = `Ditagih ${formatRupiah(rep.amountCharged)}.`;
+        box.appendChild(amount);
       }
       const score = document.createElement("div");
       score.style.cssText = "margin-top:6px;font-size:11px;color:#0f766e;";

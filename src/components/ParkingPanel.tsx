@@ -335,8 +335,8 @@ export function ParkingPanel({
                   </div>
                   {spot.detourFromMeters !== undefined && (
                     <p className="text-xs text-muted-foreground">
-                      Jalan memutar: garis lurus hanya {spot.detourFromMeters} m,
-                      tetapi jalur pejalan kaki di peta lebih panjang.
+                      Jalan memutar: garis lurus hanya {spot.detourFromMeters}{" "}
+                      m, tetapi jalur pejalan kaki di peta lebih panjang.
                     </p>
                   )}
 
