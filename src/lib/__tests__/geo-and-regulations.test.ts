@@ -9,6 +9,7 @@ import {
   detectZoneAtPoint,
   findNearestParkingSpots,
   haversineMeters,
+  isWalkingDetour,
   isWithinBandungBounds,
 } from "../geo";
 import { BANDUNG_ZONES } from "../../data/bandung-seed";
@@ -80,5 +81,13 @@ describe("Geo utilities & Bandung Zone Detection", () => {
     expect(nearest[0].distanceMeters).toBeLessThanOrEqual(
       nearest[nearest.length - 1].distanceMeters,
     );
+  });
+});
+
+describe("isWalkingDetour", () => {
+  it("menandai rute yang jauh lebih panjang dari garis lurus", () => {
+    expect(isWalkingDetour(100, 1045)).toBe(true);
+    expect(isWalkingDetour(300, 420)).toBe(false);
+    expect(isWalkingDetour(50, 140)).toBe(false);
   });
 });

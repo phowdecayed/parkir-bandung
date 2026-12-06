@@ -333,6 +333,12 @@ export function ParkingPanel({
                       )
                     </Badge>
                   </div>
+                  {spot.detourFromMeters !== undefined && (
+                    <p className="text-xs text-muted-foreground">
+                      Jalan memutar: garis lurus hanya {spot.detourFromMeters} m,
+                      tetapi jalur pejalan kaki di peta lebih panjang.
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">

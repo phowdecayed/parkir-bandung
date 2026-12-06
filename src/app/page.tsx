@@ -35,6 +35,7 @@ import {
 import {
   detectZoneAtPoint,
   findNearestParkingSpots,
+  isWalkingDetour,
   haversineMeters,
 } from "@/lib/geo";
 import type { VehicleType } from "@/lib/regulations";
@@ -353,6 +354,12 @@ export default function HomePage() {
                 ...spot,
                 distanceMeters: osm.distanceMeters,
                 walkingMinutes: osm.durationMinutes,
+                detourFromMeters: isWalkingDetour(
+                  spot.distanceMeters,
+                  osm.distanceMeters,
+                )
+                  ? spot.distanceMeters
+                  : undefined,
               }
             : spot;
         })

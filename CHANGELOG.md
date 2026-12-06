@@ -6,6 +6,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Diubah
 
+- Parkir terdekat memberi catatan "Jalan memutar" bila jalur pejalan kaki lebih dari 2x garis lurus dan selisihnya lebih dari 200 m (mis. kompleks berpagar seperti Gedung Sate: garis lurus sekitar 100 m, rute OSM 1,0 km). Itu memang jalur OSM, bukan salah hitung, jadi urutan tetap mengikuti jarak jalan kaki.
 - Pencarian: akhiran "Bandung" tidak lagi ditempel ke kueri Photon (bbox sudah membatasi, dan akhiran itu membuat "Bandara Husein Sastranegara" hanya menemukan restoran). Delapan tujuan populer ditambahkan (bandara, Stasiun Bandung dan Kiaracondong, Terminal Leuwipanjang dan Cicaheum, RSHS, BIP, ITB). Permintaan Photon dan Nominatim dibatasi 6 detik agar tidak menggantung.
 - Tagline header tidak lagi menulis "Parkir resmi" (data masih belum terverifikasi): menjadi "Peta parkir, tarif zona & anti-derek".
 - Data parkir OSM disaring: lahan milik usaha kecil (SPBU, minimarket, restoran cepat saji, bank, ruko) dan lahan tanpa nama di sebelahnya disembunyikan, sedangkan mal, stasiun, terminal, rumah sakit, pasar, hotel, kampus, dan gedung parkir tetap tampil walau OSM menandainya khusus pelanggan. Titik turun dari 466 menjadi 339. Titik tanpa nama diberi label "dekat …" dari pencarian terbalik OSM (`scripts/enrich-osm-parking.py`).

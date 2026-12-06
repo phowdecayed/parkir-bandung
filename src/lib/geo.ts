@@ -53,6 +53,8 @@ export interface ParkingSpot {
 export interface ParkingSpotWithDistance extends ParkingSpot {
   distanceMeters: number;
   walkingMinutes: number;
+  /** Jarak garis lurus (m) bila jarak jalan kaki dari rute jauh lebih panjang (jalan memutar). */
+  detourFromMeters?: number;
 }
 
 export const BANDUNG_BOUNDS = {
@@ -213,4 +215,12 @@ export function findNearestParkingSpots(
     .filter((spot) => spot.distanceMeters <= radiusMeters)
     .sort((a, b) => a.distanceMeters - b.distanceMeters)
     .slice(0, limit);
+}
+
+/** Rute jalan kaki dianggap memutar bila lebih dari 2x garis lurus dan selisihnya lebih dari 200 m. */
+export function isWalkingDetour(
+  straightMeters: number,
+  routeMeters: number,
+): boolean {
+  return routeMeters > straightMeters * 2 && routeMeters - straightMeters > 200;
 }
