@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
-  <title id="title">Simbol Parkir Bandung</title>
-  <rect width="256" height="256" rx="56" fill="#086556"/>
-  <path fill="#FFFFFF" fill-rule="evenodd" d="M62 60a10 10 0 0 1 10-10h68a50 50 0 0 1 0 100h-42v24l-36 36V60Zm36 24v32h42a16 16 0 0 0 0-32H98Z"/>
-  <path fill="#F2CD6F" d="M119.22 189.22l30-30A11 11 0 0 1 157 156h31a11 11 0 0 1 0 22h-26.44l-26.78 26.78a11 11 0 0 1-15.56-15.56Z"/>
+  <title id="title">Pin Parkir Bandung</title>
+  <defs>
+    <linearGradient id="pin" x2="0" y2="1">
+      <stop stop-color="#1565D8"/>
+      <stop offset="1" stop-color="#0E4FA8"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#pin)" d="M128 12a85 85 0 0 0-85 85c0 39 41 89 85 147 44-58 85-108 85-147a85 85 0 0 0-85-85Z"/>
+  <path fill="#FFF" fill-rule="evenodd" d="M95 61a8 8 0 0 1 8-8h34a31 31 0 1 1 0 62h-18v25a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8V61Zm24 14v18h17a9 9 0 0 0 0-18h-17Z"/>
 </svg>

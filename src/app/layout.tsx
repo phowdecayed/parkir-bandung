@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Noto_Sans, Playfair_Display } from "next/font/google";
+import { Inter, Nunito } from "next/font/google";
 import { cn } from "@/lib/utils";
 
-const playfairDisplayHeading = Playfair_Display({
+const nunito = Nunito({
   subsets: ["latin"],
-  variable: "--font-heading",
+  variable: "--font-nunito",
 });
 
-const notoSans = Noto_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Parkir Bandung — Peta Parkir Resmi, Tarif Zona & Rambu Larangan",
@@ -22,14 +22,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="id"
-      className={cn(
-        "font-sans",
-        notoSans.variable,
-        playfairDisplayHeading.variable,
-      )}
-    >
+    <html lang="id" className={cn(inter.variable, nunito.variable)}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

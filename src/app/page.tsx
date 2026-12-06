@@ -1,8 +1,9 @@
 "use client";
 
 import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, MapPinned } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { ParkingMap, type ActiveMapRoute } from "@/components/ParkingMap";
 import { ParkingPanel } from "@/components/ParkingPanel";
 import { TripPlanner } from "@/components/TripPlanner";
@@ -219,8 +220,8 @@ export default function HomePage() {
   const [placeSession, setPlaceSession] = useState(0);
   const reportSpot = allSpots.find((s) => s.id === reportDialog.spotId) ?? null;
 
-  const spotsForVehicle = useMemo(
   const [kindFilter, setKindFilter] = useState<PlaceKind | "semua">("semua");
+  const spotsForVehicle = useMemo(
     () =>
       allSpots.filter(
         (s) =>
@@ -360,9 +361,9 @@ export default function HomePage() {
   ) : null;
 
   const routePanelProps = {
-    metricsLoading,
     kindFilter,
     onKindFilterChange: setKindFilter,
+    metricsLoading,
     routeSlot,
     routeLoading,
     onReportTariff: (spotId: string) => setReportDialog({ open: true, spotId }),
@@ -543,20 +544,20 @@ export default function HomePage() {
         className="hidden md:fixed md:bottom-4 md:left-4 md:top-4 md:z-20 md:flex md:w-[410px] md:flex-col md:overflow-hidden md:rounded-2xl md:border md:bg-background/95 md:shadow-2xl md:backdrop-blur-md"
       >
         <header className="flex flex-col gap-3 border-b p-4">
-          <div className="flex flex-col gap-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-                <MapPinned className="size-4" />
-              </div>
-              <div>
-                <h1 className="text-base font-bold leading-tight tracking-tight">
-                  Parkir Bandung
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  Parkir resmi, tarif zona &amp; anti-derek
-                </p>
-              </div>
-            </div>
+          <div className="flex flex-col gap-1">
+            <h1>
+              <Image
+                src="/brand/parkir-bandung-horizontal.png"
+                alt="Parkir Bandung"
+                width={321}
+                height={105}
+                className="h-auto w-44"
+                unoptimized
+              />
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Parkir resmi, tarif zona &amp; anti-derek
+            </p>
           </div>
           <TripPlanner
             destinationName={destination?.name ?? ""}
@@ -601,14 +602,14 @@ export default function HomePage() {
       {/* Mobile Top Search Bar */}
       <div className="absolute left-3 right-3 top-3 z-20 flex flex-col gap-2 md:hidden">
         <div className="flex items-center justify-between gap-2 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md">
-          <div className="flex items-center gap-2 pl-1.5">
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <MapPinned className="size-3.5" />
-            </div>
-            <span className="text-sm font-bold tracking-tight">
-              Parkir Bandung
-            </span>
-          </div>
+          <Image
+            src="/brand/parkir-bandung-horizontal.png"
+            alt="Parkir Bandung"
+            width={321}
+            height={105}
+            className="ml-1.5 h-auto w-32"
+            unoptimized
+          />
           <ReportLauncherButton
             onClick={() => setChooserOpen(true)}
             className="max-md:min-h-11"
