@@ -130,11 +130,13 @@ export function ParkingPanel({
         <div className="flex h-9 shrink-0 items-center gap-2 border bg-background px-3 text-xs font-medium">
           <Layers className="size-4" aria-hidden />
           <span aria-hidden>Zona</span>
-          <Switch
-            checked={showZones}
-            onCheckedChange={() => onToggleZones()}
-            aria-label="Tampilkan lapisan zona parkir di peta"
-          />
+          <label className="-m-1.5 flex cursor-pointer items-center p-1.5">
+            <Switch
+              checked={showZones}
+              onCheckedChange={() => onToggleZones()}
+              aria-label="Tampilkan lapisan zona parkir di peta"
+            />
+          </label>
         </div>
       </div>
 

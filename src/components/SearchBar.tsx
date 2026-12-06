@@ -79,7 +79,7 @@ function mergeResults(
 export function SearchBar({
   onSelectLocation,
   initialQuery = "",
-  placeholder = "Tujuan, mis. Museum Geologi",
+  placeholder = "Tujuan, mis. Gedung Sate",
   ariaLabel = "Ke: cari tujuan di Bandung",
   scope = "bandung",
   leadingAction,

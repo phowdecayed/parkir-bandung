@@ -2,10 +2,9 @@
 
 import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, MapPinned, MapPinPlus } from "lucide-react";
+import { ChevronDown, ChevronUp, MapPinned } from "lucide-react";
 import { ParkingMap, type ActiveMapRoute } from "@/components/ParkingMap";
 import { ParkingPanel } from "@/components/ParkingPanel";
-import { Button } from "@/components/ui/button";
 import { TripPlanner } from "@/components/TripPlanner";
 import {
   RouteSummary,
@@ -13,6 +12,10 @@ import {
   type LegState,
 } from "@/components/RouteSummary";
 import { ReportSignDialog } from "@/components/ReportSignDialog";
+import {
+  ReportChooserDialog,
+  ReportLauncherButton,
+} from "@/components/ReportLauncher";
 import { ReportParkingDialog } from "@/components/ReportParkingDialog";
 import { ParkingReportFeed } from "@/components/ParkingReportFeed";
 import { communitySpotFromReport } from "@/lib/parking-reports";
@@ -207,6 +210,9 @@ export default function HomePage() {
     open: false,
     spotId: null,
   });
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [signReport, setSignReport] = useState({ open: false, session: 0 });
+  const [placeSession, setPlaceSession] = useState(0);
   const reportSpot = allSpots.find((s) => s.id === reportDialog.spotId) ?? null;
 
   const spotsForVehicle = useMemo(
@@ -476,6 +482,12 @@ export default function HomePage() {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-background">
+      <a
+        href="#panel-utama"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-3 focus-visible:top-3 focus-visible:z-50 focus-visible:bg-background focus-visible:px-3 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:shadow-md"
+      >
+        Lewati ke panel perjalanan
+      </a>
       {/* Full-bleed Map Viewport */}
       <ParkingMap
         sheetExpanded={mobileExpanded}
@@ -508,8 +520,16 @@ export default function HomePage() {
         }}
       />
 
+      <div className="absolute right-14 top-3 z-10 hidden md:block">
+        <ReportLauncherButton onClick={() => setChooserOpen(true)} />
+      </div>
+
       {/* Desktop Floating Panel */}
-      <aside className="hidden md:fixed md:bottom-4 md:left-4 md:top-4 md:z-20 md:flex md:w-[410px] md:flex-col md:overflow-hidden md:rounded-2xl md:border md:bg-background/95 md:shadow-2xl md:backdrop-blur-md">
+      <aside
+        id="panel-utama"
+        tabIndex={-1}
+        className="hidden md:fixed md:bottom-4 md:left-4 md:top-4 md:z-20 md:flex md:w-[410px] md:flex-col md:overflow-hidden md:rounded-2xl md:border md:bg-background/95 md:shadow-2xl md:backdrop-blur-md"
+      >
         <header className="flex flex-col gap-3 border-b p-4">
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center gap-2.5">
@@ -543,22 +563,6 @@ export default function HomePage() {
               setSelectedSpotId(null);
             }}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setReportDialog({ open: true, spotId: null })}
-            >
-              <MapPinPlus className="size-4" />
-              Lapor Parkir
-            </Button>
-            <ReportSignDialog
-              defaultLat={destination?.lat ?? -6.9147}
-              defaultLng={destination?.lng ?? 107.6098}
-              onReportCreated={(rep) => setReports((prev) => [rep, ...prev])}
-            />
-          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto p-4">
@@ -593,22 +597,10 @@ export default function HomePage() {
               Parkir Bandung
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setReportDialog({ open: true, spotId: null })}
-            >
-              <MapPinPlus className="size-4" />
-              Lapor Parkir
-            </Button>
-            <ReportSignDialog
-              defaultLat={destination?.lat ?? -6.9147}
-              defaultLng={destination?.lng ?? 107.6098}
-              onReportCreated={(rep) => setReports((prev) => [rep, ...prev])}
-            />
-          </div>
+          <ReportLauncherButton
+            onClick={() => setChooserOpen(true)}
+            className="max-md:min-h-11"
+          />
         </div>
         <div className="rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md">
           <TripPlanner
@@ -683,7 +675,29 @@ export default function HomePage() {
           </div>
         )}
       </section>
+      <ReportChooserDialog
+        open={chooserOpen}
+        onOpenChange={setChooserOpen}
+        onPick={(kind) => {
+          setChooserOpen(false);
+          if (kind === "sign") {
+            setSignReport((p) => ({ open: true, session: p.session + 1 }));
+          } else {
+            setReportDialog({ open: true, spotId: null });
+            setPlaceSession((n) => n + 1);
+          }
+        }}
+      />
+      <ReportSignDialog
+        key={signReport.session}
+        open={signReport.open}
+        onOpenChange={(open) => setSignReport((p) => ({ ...p, open }))}
+        defaultLat={destination?.lat ?? -6.9147}
+        defaultLng={destination?.lng ?? 107.6098}
+        onReportCreated={(rep) => setReports((prev) => [rep, ...prev])}
+      />
       <ReportParkingDialog
+        key={`${placeSession}-${reportDialog.spotId ?? "new"}`}
         open={reportDialog.open}
         onOpenChange={(open) => setReportDialog((prev) => ({ ...prev, open }))}
         spot={reportSpot}

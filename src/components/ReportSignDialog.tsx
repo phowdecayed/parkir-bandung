@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, Crosshair, Loader2, ShieldAlert } from "lucide-react";
+import { Camera, Crosshair, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,7 +9,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,6 +27,8 @@ import {
 } from "@/lib/upload-validation";
 
 interface ReportSignDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   defaultLat: number;
   defaultLng: number;
   onReportCreated: (report: SignReportRecord) => void;
@@ -47,11 +48,12 @@ const VEHICLE_OPTIONS = [
 ] as const;
 
 export function ReportSignDialog({
+  open,
+  onOpenChange,
   defaultLat,
   defaultLng,
   onReportCreated,
 }: ReportSignDialogProps) {
-  const [open, setOpen] = useState(false);
   const [signType, setSignType] = useState<string>("p_coret");
   const [vehicleScope, setVehicleScope] = useState<string>("semua");
   const [lat, setLat] = useState(defaultLat.toFixed(5));
@@ -138,7 +140,7 @@ export function ReportSignDialog({
       }
 
       onReportCreated(json.report);
-      setOpen(false);
+      onOpenChange(false);
       setFile(null);
       setNotes("");
       setStreetName("");
@@ -150,24 +152,7 @@ export function ReportSignDialog({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setLat(defaultLat.toFixed(5));
-          setLng(defaultLng.toFixed(5));
-        }
-      }}
-    >
-      <DialogTrigger
-        render={
-          <Button variant="destructive" size="sm" className="gap-1.5">
-            <ShieldAlert className="size-4" />
-            Lapor Rambu
-          </Button>
-        }
-      />
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Lapor Rambu / Titik Rawan Parkir</DialogTitle>

@@ -4,6 +4,17 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ## [Belum dirilis]
 
+### Diubah
+- Dua tombol lapor diganti satu tombol "Lapor" di peta (kanan atas di desktop, bilah atas di mobile) yang membuka dialog pemilih berisi penjelasan tiap jenis laporan.
+- Skala peta: satu label jarak di ujung batang, tidak lagi bertumpuk pada zoom dekat.
+- Legenda bisa disembunyikan dan dibuka lagi; terbuka bawaan di desktop, tertutup di mobile.
+- Placeholder kolom pencarian dipersingkat agar tidak terpotong di layar sempit.
+
+### Aksesibilitas
+- Peta punya region berlabel dan ringkasan teks untuk pembaca layar; tautan "Lewati ke panel perjalanan" untuk pengguna keyboard.
+- Area klik saklar zona diperbesar menjadi 45x30 px (WCAG 2.2 target minimal 24 px).
+- Dialog laporan mengembalikan fokus ke tombol "Lapor" saat ditutup.
+
 ## [0.2.0] - 2026-12-06
 
 Rilis publik pertama.

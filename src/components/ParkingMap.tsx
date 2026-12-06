@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronDown, Layers } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import type { ParkingSpot, ParkingSpotWithDistance } from "@/lib/geo";
 import { KOTA_BANDUNG_BOUNDARY } from "@/lib/geo";
@@ -169,6 +170,18 @@ export function ParkingMap({
     onPickNearbyRef.current = onPickNearby;
   });
   const [mapReady, setMapReady] = useState(false);
+  const [legendOpen, setLegendOpen] = useState<boolean | null>(null);
+  const isDesktop = useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia("(min-width: 768px)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => true,
+  );
+  // Terbuka bawaan di desktop, tertutup di mobile; pilihan pengguna menimpa.
+  const legendVisible = legendOpen ?? isDesktop;
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
 
   useEffect(() => {
@@ -806,60 +819,96 @@ export function ParkingMap({
 
   return (
     <div className="relative h-full w-full">
-      <div ref={containerRef} className="h-full w-full" />
+      <div
+        ref={containerRef}
+        role="region"
+        aria-label="Peta parkir Kota Bandung"
+        aria-describedby="map-summary"
+        className="h-full w-full"
+      />
+      <p id="map-summary" className="sr-only">
+        Peta menampilkan {nearbySpots.length} titik parkir, zona tarif, dan
+        koridor larangan di Kota Bandung. Fokuskan peta lalu gunakan tombol
+        panah untuk menggeser serta plus dan minus untuk zoom. Daftar parkir
+        terdekat yang bisa dipilih dengan keyboard tersedia di panel setelah
+        Anda memilih tujuan.
+      </p>
 
-      <aside
-        aria-label="Legenda peta"
-        className="pointer-events-none absolute bottom-12 right-3 hidden w-48 flex-col gap-2 rounded-xl border bg-background/92 px-3 py-2.5 text-xs shadow-md backdrop-blur-md md:flex"
+      <div
+        className={`absolute right-3 z-10 flex flex-col items-end gap-2 md:bottom-12 ${
+          sheetExpanded ? "bottom-[calc(55dvh+0.75rem)]" : "bottom-[5rem]"
+        }`}
       >
-        <LegendGroup title="Parkir">
-          <LegendItem
-            swatch={
-              <span className="inline-block size-2.5 rounded-full bg-teal-700" />
-            }
-            label="Gedung / pelataran"
+        <button
+          type="button"
+          onClick={() => setLegendOpen(!legendVisible)}
+          aria-expanded={legendVisible}
+          aria-controls="legenda-peta"
+          className="flex min-h-10 cursor-pointer items-center gap-2 border bg-background px-3 text-sm font-medium text-foreground shadow-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <Layers className="size-4" aria-hidden />
+          Legenda
+          <ChevronDown
+            className={`size-4 transition-transform ${legendVisible ? "" : "-rotate-90"}`}
+            aria-hidden
           />
-          <LegendItem
-            swatch={
-              <span className="inline-block size-2.5 rounded-full bg-sky-600" />
-            }
-            label="TPE resmi"
-          />
-          <LegendItem
-            swatch={
-              <span className="inline-block size-2.5 rounded-full bg-orange-700" />
-            }
-            label="Khusus motor"
-          />
-        </LegendGroup>
-        <LegendGroup title="Rambu">
-          <LegendItem
-            swatch={
-              <span className="inline-block size-2.5 rounded-full border-2 border-red-600 bg-white" />
-            }
-            label="P / S coret"
-          />
-        </LegendGroup>
-        {showZones && (
-          <LegendGroup title="Zona tarif">
-            {(["pusat", "penyangga", "pinggiran"] as const).map((z) => (
-              <LegendItem
-                key={z}
-                swatch={
-                  <span
-                    className="inline-block size-3 rounded-sm border"
-                    style={{
-                      background: `${ZONE_METADATA[z].color}55`,
-                      borderColor: ZONE_METADATA[z].color,
-                    }}
-                  />
-                }
-                label={`Zona ${z}`}
-              />
-            ))}
+        </button>
+        <aside
+          id="legenda-peta"
+          aria-label="Legenda peta"
+          hidden={!legendVisible}
+          className="w-48 flex-col gap-2 rounded-xl border bg-background/95 px-3 py-2.5 text-xs shadow-md backdrop-blur-md data-[open=true]:flex"
+          data-open={legendVisible}
+        >
+          <LegendGroup title="Parkir">
+            <LegendItem
+              swatch={
+                <span className="inline-block size-2.5 rounded-full bg-teal-700" />
+              }
+              label="Gedung / pelataran"
+            />
+            <LegendItem
+              swatch={
+                <span className="inline-block size-2.5 rounded-full bg-sky-600" />
+              }
+              label="TPE resmi"
+            />
+            <LegendItem
+              swatch={
+                <span className="inline-block size-2.5 rounded-full bg-orange-700" />
+              }
+              label="Khusus motor"
+            />
           </LegendGroup>
-        )}
-      </aside>
+          <LegendGroup title="Rambu">
+            <LegendItem
+              swatch={
+                <span className="inline-block size-2.5 rounded-full border-2 border-red-600 bg-white" />
+              }
+              label="P / S coret"
+            />
+          </LegendGroup>
+          {showZones && (
+            <LegendGroup title="Zona tarif">
+              {(["pusat", "penyangga", "pinggiran"] as const).map((z) => (
+                <LegendItem
+                  key={z}
+                  swatch={
+                    <span
+                      className="inline-block size-3 rounded-sm border"
+                      style={{
+                        background: `${ZONE_METADATA[z].color}55`,
+                        borderColor: ZONE_METADATA[z].color,
+                      }}
+                    />
+                  }
+                  label={`Zona ${z}`}
+                />
+              ))}
+            </LegendGroup>
+          )}
+        </aside>
+      </div>
 
       <MapScale
         map={mapInstance}
@@ -953,17 +1002,21 @@ function MapScale({
   }, [map, ready]);
 
   if (!scale) return null;
-  const segments = 4;
+  const segments = scale.px < 48 ? 2 : 4;
   return (
     <div
       role="img"
       aria-label={`Skala peta: ${formatDistance(scale.meters)}`}
-      className={`pointer-events-none absolute left-3 z-10 rounded-md border bg-background/92 px-4 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md md:bottom-3 md:left-[434px] ${
+      className={`pointer-events-none absolute left-3 z-10 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md md:bottom-3 md:left-[434px] ${
         sheetExpanded ? "bottom-[calc(55dvh+0.75rem)]" : "bottom-[5rem]"
       }`}
     >
-      <div className="relative" style={{ width: scale.px }}>
-        <div className="flex h-1.5 overflow-hidden rounded-[1px] border border-foreground">
+      <div className="flex items-center gap-2 whitespace-nowrap text-foreground">
+        <div
+          className="flex h-2 shrink-0 overflow-hidden border border-foreground"
+          style={{ width: scale.px }}
+          aria-hidden
+        >
           {Array.from({ length: segments }, (_, i) => (
             <span
               key={i}
@@ -971,15 +1024,7 @@ function MapScale({
             />
           ))}
         </div>
-        <div className="relative mt-1 h-4 text-foreground">
-          <span className="absolute left-0 -translate-x-1/2">0</span>
-          <span className="absolute left-1/2 -translate-x-1/2">
-            {formatDistance(scale.meters / 2)}
-          </span>
-          <span className="absolute right-0 translate-x-1/2">
-            {formatDistance(scale.meters)}
-          </span>
-        </div>
+        <span>{formatDistance(scale.meters)}</span>
       </div>
     </div>
   );

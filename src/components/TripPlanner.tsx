@@ -57,7 +57,7 @@ export function TripPlanner({
           <div className="min-w-0 flex-1">
             <SearchBar
               scope="jabar"
-              placeholder="Lokasi asal, atau pakai GPS"
+              placeholder="Lokasi asal atau GPS"
               ariaLabel="Dari: cari lokasi asal"
               onSelectLocation={onSelectOrigin}
               leadingAction={{
