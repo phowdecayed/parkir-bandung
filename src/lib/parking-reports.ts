@@ -1,3 +1,4 @@
+import { cleanText } from "@/lib/text";
 import { BANDUNG_ZONES } from "@/data/bandung-seed";
 import { detectZoneAtPoint, isWithinBandungBounds } from "@/lib/geo";
 import {
@@ -161,7 +162,7 @@ export function validateParkingReport(
         : null;
   if (!kind) return { ok: false, message: "Jenis laporan tidak valid." };
 
-  const name = String(raw.name ?? "").trim();
+  const name = cleanText(raw.name, 200);
   if (name.length < 3 || name.length > 80) {
     return { ok: false, message: "Nama tempat parkir 3–80 karakter." };
   }
@@ -207,9 +208,10 @@ export function validateParkingReport(
       };
   }
 
-  const notes = String(raw.notes ?? "").trim();
-  if (notes.length > 300)
+  const notesRaw = String(raw.notes ?? "");
+  if (notesRaw.length > 600)
     return { ok: false, message: "Catatan maksimal 300 karakter." };
+  const notes = cleanText(notesRaw, 300);
 
   return {
     ok: true,

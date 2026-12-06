@@ -3,6 +3,7 @@ import {
   INITIAL_COMMUNITY_REPORTS,
   type SignReportRecord,
 } from "@/data/bandung-seed";
+import { isRateLimited } from "@/lib/rate-limit";
 import { getSupabaseServerClient } from "@/lib/supabase";
 import {
   computeReportTrust,
@@ -55,6 +56,12 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (isRateLimited(request, "report-post", 5, 10 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: "Terlalu banyak laporan. Coba lagi beberapa menit lagi." },
+      { status: 429 },
+    );
+  }
   try {
     const formData = await request.formData();
     const file = formData.get("photo");
@@ -198,6 +205,12 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (isRateLimited(request, "report-vote", 30, 10 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: "Terlalu banyak suara. Coba lagi nanti." },
+      { status: 429 },
+    );
+  }
   try {
     const body = (await request.json()) as {
       id?: string;

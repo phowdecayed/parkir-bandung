@@ -108,7 +108,7 @@ export default function HomePage() {
     key: "",
     bySpot: EMPTY_METRICS,
   });
-  const [showZones, setShowZones] = useState(true);
+  const [showZones, setShowZones] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(true);
   const [reports, setReports] = useState<SignReportRecord[]>(
     INITIAL_COMMUNITY_REPORTS,

@@ -1,4 +1,5 @@
 import { isWithinBandungBounds } from "./geo";
+import { cleanText } from "@/lib/text";
 
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
 export const ALLOWED_IMAGE_MIME_TYPES = [
@@ -205,8 +206,8 @@ export function validateReportMetadata(input: ReportMetadataInput):
     };
   }
 
-  const streetName = (input.streetName ?? "").trim().slice(0, 120);
-  const notes = (input.notes ?? "").trim().slice(0, 300);
+  const streetName = cleanText(input.streetName, 120);
+  const notes = cleanText(input.notes, 300);
 
   return {
     ok: true,

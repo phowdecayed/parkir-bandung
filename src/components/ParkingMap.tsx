@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Layers } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import type { ParkingSpot, ParkingSpotWithDistance } from "@/lib/geo";
@@ -170,18 +170,8 @@ export function ParkingMap({
     onPickNearbyRef.current = onPickNearby;
   });
   const [mapReady, setMapReady] = useState(false);
-  const [legendOpen, setLegendOpen] = useState<boolean | null>(null);
-  const isDesktop = useSyncExternalStore(
-    (cb) => {
-      const mq = window.matchMedia("(min-width: 768px)");
-      mq.addEventListener("change", cb);
-      return () => mq.removeEventListener("change", cb);
-    },
-    () => window.matchMedia("(min-width: 768px)").matches,
-    () => true,
-  );
-  // Terbuka bawaan di desktop, tertutup di mobile; pilihan pengguna menimpa.
-  const legendVisible = legendOpen ?? isDesktop;
+  // Legenda tertutup bawaan; pengguna membukanya bila perlu.
+  const [legendVisible, setLegendOpen] = useState(false);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
 
   useEffect(() => {
@@ -764,14 +754,27 @@ export function ParkingMap({
       btn.setAttribute("aria-label", rep.streetName || "Laporan rambu warga");
       wrapper.appendChild(btn);
 
-      const popup = new maplibregl.Popup({ offset: 16 }).setHTML(
-        `<div style="font-size:12px;max-width:210px;line-height:1.4;">
-          <strong style="color:#dc2626;">${rep.signType.replace("_", " ").toUpperCase()}</strong>
-          <div style="font-weight:600;margin-top:2px;">${rep.streetName || "Titik Komunitas"}</div>
-          ${rep.notes ? `<p style="margin-top:4px;color:#475569;">${rep.notes}</p>` : ""}
-          <div style="margin-top:6px;font-size:11px;color:#0f766e;">Skor: ${rep.confirmationsCount} akurat / ${rep.removalsCount} hoax</div>
-        </div>`,
-      );
+      // Teks laporan berasal dari warga: dirakit sebagai node DOM + textContent, tidak pernah HTML.
+      const box = document.createElement("div");
+      box.style.cssText = "font-size:12px;max-width:210px;line-height:1.4;";
+      const kind = document.createElement("strong");
+      kind.style.color = "#b91c1c";
+      kind.textContent = String(rep.signType).replace("_", " ").toUpperCase();
+      const street = document.createElement("div");
+      street.style.cssText = "font-weight:600;margin-top:2px;";
+      street.textContent = rep.streetName || "Titik Komunitas";
+      box.append(kind, street);
+      if (rep.notes) {
+        const note = document.createElement("p");
+        note.style.cssText = "margin-top:4px;color:#475569;";
+        note.textContent = rep.notes;
+        box.appendChild(note);
+      }
+      const score = document.createElement("div");
+      score.style.cssText = "margin-top:6px;font-size:11px;color:#0f766e;";
+      score.textContent = `Skor: ${rep.confirmationsCount} akurat / ${rep.removalsCount} hoax`;
+      box.appendChild(score);
+      const popup = new maplibregl.Popup({ offset: 16 }).setDOMContent(box);
 
       const marker = new maplibregl.Marker({ element: wrapper })
         .setLngLat([rep.lng, rep.lat])

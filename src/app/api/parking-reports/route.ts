@@ -7,6 +7,7 @@ import {
   rowToReport,
   validateParkingReport,
 } from "@/lib/parking-reports";
+import { isRateLimited } from "@/lib/rate-limit";
 import {
   getSupabaseAdminClient,
   getSupabaseServerClient,
@@ -17,25 +18,6 @@ import {
  * - Dengan Supabase (service role terpasang): disimpan bersama, mode "supabase".
  * - Tanpa itu: server hanya memvalidasi; klien menyimpan di perangkat, mode "local_demo".
  */
-
-// Pembatas laju sederhana per IP (per instans serverless; bukan jaminan, hanya peredam penyalahgunaan).
-const hits = new Map<string, number[]>();
-function limited(
-  request: Request,
-  bucket: string,
-  max: number,
-  windowMs: number,
-): boolean {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const key = `${bucket}:${ip}`;
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  recent.push(now);
-  hits.set(key, recent);
-  if (hits.size > 2000) hits.clear();
-  return recent.length > max;
-}
 
 export async function GET() {
   const supabase = getSupabaseServerClient();
@@ -68,7 +50,7 @@ export async function POST(request: Request) {
   const result = validateParkingReport(body);
   if (!result.ok)
     return NextResponse.json({ error: result.message }, { status: 400 });
-  if (limited(request, "post", 5, 10 * 60 * 1000)) {
+  if (isRateLimited(request, "post", 5, 10 * 60 * 1000)) {
     return NextResponse.json(
       { error: "Terlalu banyak laporan. Coba lagi beberapa menit lagi." },
       { status: 429 },
@@ -108,7 +90,7 @@ export async function PATCH(request: Request) {
       { status: 400 },
     );
   }
-  if (limited(request, "vote", 30, 10 * 60 * 1000)) {
+  if (isRateLimited(request, "vote", 30, 10 * 60 * 1000)) {
     return NextResponse.json(
       { error: "Terlalu banyak suara. Coba lagi nanti." },
       { status: 429 },

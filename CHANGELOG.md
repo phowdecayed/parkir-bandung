@@ -8,12 +8,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Dua tombol lapor diganti satu tombol "Lapor" di peta (kanan atas di desktop, bilah atas di mobile) yang membuka dialog pemilih berisi penjelasan tiap jenis laporan.
 - Skala peta: satu label jarak di ujung batang, tidak lagi bertumpuk pada zoom dekat.
 - Legenda bisa disembunyikan dan dibuka lagi; terbuka bawaan di desktop, tertutup di mobile.
+- Legenda dan lapisan zona tertutup/mati secara bawaan.
 - Placeholder kolom pencarian dipersingkat agar tidak terpotong di layar sempit.
 
 ### Ditambahkan
 - `/api/parking-reports` menyimpan ke Supabase (GET, POST, PATCH) bila service role terpasang, dengan pembatas laju per IP; tanpa itu tetap berjalan di mode lokal.
 
 ### Keamanan
+- Perbaikan XSS tersimpan: popup laporan rambu dirakit dengan node DOM dan `textContent`, bukan `setHTML` dengan teks warga.
+- Teks laporan dibersihkan di server (karakter kontrol dan pemisah Unicode dibuang); pembatas laju per IP juga berlaku di `/api/reports`.
 - Migrasi `005_rls_public_read_only.sql`: RLS aktif di semua tabel, anon dan authenticated hanya bisa membaca.
 - `supabase/.temp/` tidak lagi dilacak git.
 
