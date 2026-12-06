@@ -1,5 +1,6 @@
 "use client";
 
+import { spotSourceLabel } from "@/lib/parking-reports";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Layers } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
@@ -806,11 +807,8 @@ export function ParkingMap({
                 ? "Khusus motor"
                 : "",
               sp.access === "customers" ? "Khusus pelanggan" : "",
-              sp.source === "community"
-                ? sp.legalBasis
-                : sp.source === "osm"
-                  ? "Data OpenStreetMap"
-                  : "Parkir resmi",
+              spotSourceLabel(sp.source),
+              sp.source === "community" ? sp.legalBasis : "",
             ]
               .filter(Boolean)
               .join(" · "),

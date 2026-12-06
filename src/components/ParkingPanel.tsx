@@ -1,5 +1,6 @@
 "use client";
 
+import { spotSourceLabel } from "@/lib/parking-reports";
 import {
   AlertTriangle,
   Car,
@@ -280,16 +281,12 @@ export function ParkingPanel({
                         {isOsm ? (
                           <MapPin
                             className="size-4 shrink-0 text-muted-foreground"
-                            aria-label={
-                              spot.source === "community"
-                                ? "Laporan warga"
-                                : "Data OpenStreetMap"
-                            }
+                            aria-label={spotSourceLabel(spot.source)}
                           />
                         ) : (
                           <ShieldCheck
                             className="size-4 shrink-0 text-primary"
-                            aria-label="Parkir resmi terverifikasi"
+                            aria-label={spotSourceLabel(spot.source)}
                           />
                         )}
                         <span className="truncate text-sm font-semibold text-foreground">
@@ -298,6 +295,9 @@ export function ParkingPanel({
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         {spot.address}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        Sumber: {spotSourceLabel(spot.source)}
                       </p>
                     </div>
                     <Badge
