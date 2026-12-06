@@ -12,6 +12,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Tombol X di kolom pencarian dan tombol "Reset asal dan tujuan" untuk mengosongkan perjalanan.
 - Koridor larangan: tidak ada sumber resmi Kota Bandung untuk keempatnya. Koridor Dago/Juanda dihapus; Asia Afrika, Braga, dan Pasupati tetap digambar tetapi teksnya diganti menjadi "sering ditertibkan / belum diverifikasi" dan tidak lagi mengklaim rambu atau dasar hukum tertentu.
 - Dua laporan rambu contoh dan 13 titik parkir contoh dihapus dari kode dan dari database (migrasi 007).
+- Footer ajakan berkontribusi di dasar panel (desktop) dan di akhir lembar bawah (mobile), dengan tautan ke repositori GitHub.
 - 13 titik parkir contoh (seed manual, bukan data OpenData Bandung) dihapus. Sumber yang tampil kini dua: "Laporan Wargi" dan "OpenStreetMap", di kartu panel dan popup peta.
 - Dua tombol lapor diganti satu tombol "Lapor" di peta (kanan atas di desktop, bilah atas di mobile) yang membuka dialog pemilih berisi penjelasan tiap jenis laporan.
 - Skala peta: satu label jarak di ujung batang, tidak lagi bertumpuk pada zoom dekat.

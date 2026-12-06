@@ -19,6 +19,7 @@ import {
 } from "@/components/ReportLauncher";
 import { ReportParkingDialog } from "@/components/ReportParkingDialog";
 import { ParkingReportFeed } from "@/components/ParkingReportFeed";
+import { ContributeFooter } from "@/components/ContributeFooter";
 import {
   communitySpotFromReport,
   spotPlaceKind,
@@ -612,6 +613,7 @@ export default function HomePage() {
             onToggleZones={() => setShowZones((prev) => !prev)}
           />
         </div>
+        <ContributeFooter className="border-t" />
       </aside>
 
       {/* Mobile Top Search Bar */}
@@ -702,6 +704,7 @@ export default function HomePage() {
               showZones={showZones}
               onToggleZones={() => setShowZones((prev) => !prev)}
             />
+            <ContributeFooter className="mt-4 border-t px-0" />
           </div>
         )}
       </section>
