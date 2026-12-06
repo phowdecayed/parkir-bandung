@@ -55,7 +55,12 @@ Aplikasi berjalan penuh tanpa basis data. Tanpa Supabase, laporan komunitas disi
 1. Buat proyek di [Supabase](https://supabase.com) dan jalankan berkas di `supabase/migrations/` berurutan.
 2. Salin `.env.example` menjadi `.env.local` dan isi `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dan `SUPABASE_SERVICE_ROLE_KEY`.
 
-Saat ini hanya laporan rambu (`/api/reports`) yang memakai Supabase. Laporan parkir (`/api/parking-reports`) baru memvalidasi di server dan menyimpan di perangkat; tabel `parking_reports` pada migrasi 002 belum terhubung.
+Penyimpanan bersama dipakai bila `NEXT_PUBLIC_SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` terpasang:
+
+- `/api/reports` (rambu) dan `/api/parking-reports` (tempat parkir dan tarif) menulis ke Supabase lewat service role.
+- Tanpa service role, `/api/parking-reports` hanya memvalidasi dan laporan disimpan di `localStorage` perangkat (`local_demo`). API tidak pernah menulis dengan kunci anon.
+- Jalankan migrasi 001 sampai 005 berurutan. Migrasi 005 mengaktifkan RLS dan membatasi `anon` ke baca saja.
+- `SUPABASE_SERVICE_ROLE_KEY` bersifat rahasia: jangan diberi awalan `NEXT_PUBLIC_`.
 
 ## Struktur
 
@@ -70,7 +75,7 @@ supabase/migrations/ skema basis data
 
 ## Keterbatasan yang diketahui
 
-- Penyimpanan laporan parkir belum dibagikan antarpengguna.
+- Voting tidak punya identitas pengguna: satu suara per perangkat hanya ditegakkan di klien, server hanya membatasi laju per IP. Jalur Supabase diuji dengan klien palsu, belum dengan basis data sungguhan.
 - 17 ruas jalan pada dataset zona belum cocok dengan geometri OSM dan 58 kelurahan masih zona hasil inferensi.
 - Tarif motor memakai rute mobil.
 - Ikon parkir pada kanvas peta belum bisa dijangkau keyboard (daftar parkir di panel bisa).

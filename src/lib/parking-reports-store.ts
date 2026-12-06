@@ -1,72 +1,146 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { ParkingReport } from "@/lib/parking-reports";
+import { nextReportStatus, type ParkingReport } from "@/lib/parking-reports";
 
 const KEY = "parkir-bdg:parking-reports:v1";
+const VOTED_KEY = `${KEY}:voted`;
 const EMPTY: ParkingReport[] = [];
-let cache: ParkingReport[] | null = null;
+
+type Mode = "unknown" | "supabase" | "local_demo";
+
+let mode: Mode = "unknown";
+let local: ParkingReport[] | null = null;
+let remote: ParkingReport[] = [];
+let merged: ParkingReport[] | null = null;
+let started = false;
 const listeners = new Set<() => void>();
 
-function load(): ParkingReport[] {
-  if (cache) return cache;
+function loadLocal(): ParkingReport[] {
+  if (local) return local;
   try {
     const raw = localStorage.getItem(KEY);
-    cache = raw ? (JSON.parse(raw) as ParkingReport[]) : [];
+    local = raw ? (JSON.parse(raw) as ParkingReport[]) : [];
   } catch {
-    cache = [];
+    local = [];
   }
-  return cache;
+  return local;
 }
 
-function commit(next: ParkingReport[]) {
-  cache = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next.slice(0, 200)));
-  } catch {
-    // penyimpanan penuh/diblokir: tetap simpan di memori sesi
-  }
+function emit() {
+  merged = null;
   listeners.forEach((l) => l());
 }
 
-export function addParkingReport(report: ParkingReport) {
-  commit([report, ...load()]);
+function saveLocal(next: ParkingReport[]) {
+  local = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next.slice(0, 200)));
+  } catch {
+    // penyimpanan penuh/diblokir: tetap di memori sesi
+  }
 }
 
-/** Pilih "confirm" (akurat) atau "remove" (hoaks/salah); sekali per laporan per perangkat. */
-export function voteParkingReport(id: string, vote: "confirm" | "remove") {
-  const voted = `${KEY}:voted`;
-  let set: string[] = [];
+function snapshot(): ParkingReport[] {
+  if (!merged) merged = mode === "supabase" ? remote : loadLocal();
+  return merged;
+}
+
+async function refresh() {
   try {
-    set = JSON.parse(localStorage.getItem(voted) ?? "[]") as string[];
-  } catch {}
-  if (set.includes(id)) return false;
+    const res = await fetch("/api/parking-reports");
+    if (!res.ok) return;
+    const json = (await res.json()) as {
+      mode?: Mode;
+      reports?: ParkingReport[];
+    };
+    mode = json.mode === "supabase" ? "supabase" : "local_demo";
+    remote = json.reports ?? [];
+    emit();
+  } catch {
+    mode = "local_demo";
+    emit();
+  }
+}
+
+/** persisted=true bila server menyimpannya bersama (Supabase); false = hanya di perangkat ini. */
+export function addParkingReport(report: ParkingReport, persisted = false) {
+  if (persisted) {
+    mode = "supabase";
+    remote = [report, ...remote.filter((r) => r.id !== report.id)];
+  } else {
+    saveLocal([report, ...loadLocal()]);
+  }
+  emit();
+}
+
+function votedIds(): string[] {
   try {
-    localStorage.setItem(voted, JSON.stringify([...set, id]));
+    return JSON.parse(localStorage.getItem(VOTED_KEY) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+/** Satu suara per laporan per perangkat. Mengembalikan false bila sudah memilih atau gagal. */
+export async function voteParkingReport(
+  id: string,
+  vote: "confirm" | "remove",
+): Promise<boolean> {
+  const voted = votedIds();
+  if (voted.includes(id)) return false;
+
+  let res: { mode?: Mode; report?: ParkingReport } | null = null;
+  try {
+    const r = await fetch("/api/parking-reports", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, vote }),
+    });
+    if (!r.ok) return false;
+    res = (await r.json()) as { mode?: Mode; report?: ParkingReport };
+  } catch {
+    return false;
+  }
+
+  try {
+    localStorage.setItem(VOTED_KEY, JSON.stringify([...voted, id]));
   } catch {}
-  commit(
-    load().map((r) => {
-      if (r.id !== id) return r;
-      const confirmationsCount =
-        r.confirmationsCount + (vote === "confirm" ? 1 : 0);
-      const removalsCount = r.removalsCount + (vote === "remove" ? 1 : 0);
-      const status: ParkingReport["status"] =
-        removalsCount >= 3 && removalsCount > confirmationsCount
-          ? "removed"
-          : confirmationsCount >= 3
-            ? "verified"
-            : "pending";
-      return { ...r, confirmationsCount, removalsCount, status };
-    }),
-  );
+
+  if (res.mode === "supabase" && res.report) {
+    const updated = res.report;
+    remote = remote
+      .map((r) => (r.id === id ? updated : r))
+      .filter((r) => r.status !== "removed");
+  } else {
+    saveLocal(
+      loadLocal().map((r) => {
+        if (r.id !== id) return r;
+        const confirmationsCount =
+          r.confirmationsCount + (vote === "confirm" ? 1 : 0);
+        const removalsCount = r.removalsCount + (vote === "remove" ? 1 : 0);
+        return {
+          ...r,
+          confirmationsCount,
+          removalsCount,
+          status: nextReportStatus(confirmationsCount, removalsCount),
+        };
+      }),
+    );
+  }
+  emit();
   return true;
 }
 
 function subscribe(cb: () => void) {
   listeners.add(cb);
+  if (!started) {
+    started = true;
+    void refresh();
+  }
   return () => listeners.delete(cb);
 }
 
 export function useParkingReports(): ParkingReport[] {
-  return useSyncExternalStore(subscribe, load, () => EMPTY);
+  return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
 }

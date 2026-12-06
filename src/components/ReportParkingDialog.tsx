@@ -173,12 +173,13 @@ function ReportForm({
       const json = (await res.json()) as {
         error?: string;
         report?: ParkingReport;
+        mode?: string;
       };
       if (!res.ok || !json.report) {
         setError(json.error ?? "Gagal mengirim laporan.");
         return;
       }
-      addParkingReport(json.report);
+      addParkingReport(json.report, json.mode === "supabase");
       onCreated?.(json.report);
       onClose();
     } catch {

@@ -299,3 +299,60 @@ export function communitySpotFromReport(r: ParkingReport): ParkingSpot | null {
     isFree: r.fee === "free",
   };
 }
+
+/** Status laporan dari jumlah suara; dipakai server dan klien agar konsisten. */
+export function nextReportStatus(
+  confirmations: number,
+  removals: number,
+): ParkingReport["status"] {
+  if (removals >= 3 && removals > confirmations) return "removed";
+  if (confirmations >= 3) return "verified";
+  return "pending";
+}
+
+export const PARKING_REPORT_COLUMNS =
+  "id, kind, name, place_kind, lat, lng, zone_id, fee, motor_rate, mobil_rate, spot_id, verdict, notes, confirmations_count, removals_count, status, created_at";
+
+export function reportToRow(r: ParkingReport) {
+  return {
+    id: r.id,
+    kind: r.kind,
+    name: r.name,
+    place_kind: r.placeKind,
+    lat: r.lat,
+    lng: r.lng,
+    zone_id: r.zoneId,
+    fee: r.fee,
+    motor_rate: r.motorRate,
+    mobil_rate: r.mobilRate,
+    spot_id: r.spotId ?? null,
+    verdict: r.verdict,
+    notes: r.notes,
+    confirmations_count: r.confirmationsCount,
+    removals_count: r.removalsCount,
+    status: r.status,
+    created_at: r.createdAt,
+  };
+}
+
+export function rowToReport(row: Record<string, unknown>): ParkingReport {
+  return {
+    id: String(row.id),
+    kind: row.kind as ParkingReportKind,
+    name: String(row.name),
+    placeKind: row.place_kind as PlaceKind,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    zoneId: (row.zone_id as ZoneId | null) ?? null,
+    fee: row.fee as FeeKind,
+    motorRate: row.motor_rate === null ? null : Number(row.motor_rate),
+    mobilRate: row.mobil_rate === null ? null : Number(row.mobil_rate),
+    spotId: row.spot_id ? String(row.spot_id) : undefined,
+    verdict: row.verdict as TariffVerdict,
+    notes: String(row.notes ?? ""),
+    confirmationsCount: Number(row.confirmations_count),
+    removalsCount: Number(row.removals_count),
+    status: row.status as ParkingReport["status"],
+    createdAt: String(row.created_at),
+  };
+}

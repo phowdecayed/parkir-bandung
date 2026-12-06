@@ -10,6 +10,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Legenda bisa disembunyikan dan dibuka lagi; terbuka bawaan di desktop, tertutup di mobile.
 - Placeholder kolom pencarian dipersingkat agar tidak terpotong di layar sempit.
 
+### Ditambahkan
+- `/api/parking-reports` menyimpan ke Supabase (GET, POST, PATCH) bila service role terpasang, dengan pembatas laju per IP; tanpa itu tetap berjalan di mode lokal.
+
 ### Keamanan
 - Migrasi `005_rls_public_read_only.sql`: RLS aktif di semua tabel, anon dan authenticated hanya bisa membaca.
 - `supabase/.temp/` tidak lagi dilacak git.
