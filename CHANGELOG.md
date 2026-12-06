@@ -6,7 +6,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Diubah
 
-- Sumber tempat parkir kini hanya dua label: "Laporan Wargi" dan "OpenData Bandung (dicocokkan dengan OSM)", ditampilkan di kartu panel dan popup peta.
+- 13 titik parkir contoh (seed manual, bukan data OpenData Bandung) dihapus. Sumber yang tampil kini dua: "Laporan Wargi" dan "OpenStreetMap", di kartu panel dan popup peta.
 - Dua tombol lapor diganti satu tombol "Lapor" di peta (kanan atas di desktop, bilah atas di mobile) yang membuka dialog pemilih berisi penjelasan tiap jenis laporan.
 - Skala peta: satu label jarak di ujung batang, tidak lagi bertumpuk pada zoom dekat.
 - Legenda bisa disembunyikan dan dibuka lagi; terbuka bawaan di desktop, tertutup di mobile.

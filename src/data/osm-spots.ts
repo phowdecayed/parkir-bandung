@@ -1,10 +1,10 @@
 import type { ParkingSpot } from "@/lib/geo";
-import { detectZoneAtPoint, haversineMeters } from "@/lib/geo";
+import { detectZoneAtPoint } from "@/lib/geo";
 import {
   OFF_STREET_TARIFFS_PERWAL_50_2026,
   ZONE_METADATA,
 } from "@/lib/regulations";
-import { BANDUNG_PARKING_SPOTS, BANDUNG_ZONES } from "@/data/bandung-seed";
+import { BANDUNG_ZONES } from "@/data/bandung-seed";
 import osmRaw from "@/data/osm-parking.json";
 
 /**
@@ -29,7 +29,6 @@ interface OsmRow {
 }
 
 const PUBLIC_ACCESS = new Set(["", "yes", "permissive"]);
-const DEDUPE_METERS = 60;
 
 function toSpot(row: OsmRow): ParkingSpot | null {
   const zone = detectZoneAtPoint(row.lat, row.lng, BANDUNG_ZONES);
@@ -76,21 +75,9 @@ function toSpot(row: OsmRow): ParkingSpot | null {
   };
 }
 
-const officialSpots = BANDUNG_PARKING_SPOTS.map((s) => ({
-  ...s,
-  source: "official" as const,
-}));
-
 const osmSpots = (osmRaw as OsmRow[])
   .map(toSpot)
-  .filter((s): s is ParkingSpot => s !== null)
-  // buang yang berimpit dengan parkir resmi yang sudah ada di seed
-  .filter(
-    (s) =>
-      !officialSpots.some(
-        (o) => haversineMeters(o.lat, o.lng, s.lat, s.lng) <= DEDUPE_METERS,
-      ),
-  );
+  .filter((s): s is ParkingSpot => s !== null);
 
-export const ALL_PARKING_SPOTS: ParkingSpot[] = [...officialSpots, ...osmSpots];
+export const ALL_PARKING_SPOTS: ParkingSpot[] = osmSpots;
 export const OSM_SPOT_COUNT = osmSpots.length;

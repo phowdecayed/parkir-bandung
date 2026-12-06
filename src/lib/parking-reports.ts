@@ -359,14 +359,14 @@ export function rowToReport(row: Record<string, unknown>): ParkingReport {
   };
 }
 
-/** Dua sumber yang ditampilkan ke pengguna: laporan warga, atau data OpenData Bandung yang dicocokkan dengan OSM. */
+/** Sumber yang ditampilkan ke pengguna: laporan warga atau OpenStreetMap. */
 export const SPOT_SOURCE_LABEL = {
   community: "Laporan Wargi",
-  dataset: "OpenData Bandung (dicocokkan dengan OSM)",
+  osm: "OpenStreetMap",
 } as const;
 
 export function spotSourceLabel(source: string | undefined): string {
   return source === "community"
     ? SPOT_SOURCE_LABEL.community
-    : SPOT_SOURCE_LABEL.dataset;
+    : SPOT_SOURCE_LABEL.osm;
 }

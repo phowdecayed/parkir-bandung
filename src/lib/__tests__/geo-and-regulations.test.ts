@@ -11,7 +11,8 @@ import {
   haversineMeters,
   isWithinBandungBounds,
 } from "../geo";
-import { BANDUNG_PARKING_SPOTS, BANDUNG_ZONES } from "../../data/bandung-seed";
+import { BANDUNG_ZONES } from "../../data/bandung-seed";
+import { ALL_PARKING_SPOTS } from "../../data/osm-spots";
 
 describe("Bandung Parking Regulations (Perda 2/2025 & Perwal 50/2026)", () => {
   it("returns correct on-street hourly rates per zone and vehicle", () => {
@@ -71,7 +72,7 @@ describe("Geo utilities & Bandung Zone Detection", () => {
     const nearest = findNearestParkingSpots(
       -6.9175,
       107.6095,
-      BANDUNG_PARKING_SPOTS,
+      ALL_PARKING_SPOTS,
       2000,
       5,
     );

@@ -6,7 +6,6 @@ import {
   Car,
   Bike,
   Navigation,
-  ShieldCheck,
   Layers,
   ThumbsUp,
   ThumbsDown,
@@ -278,17 +277,10 @@ export function ParkingPanel({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        {isOsm ? (
-                          <MapPin
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-label={spotSourceLabel(spot.source)}
-                          />
-                        ) : (
-                          <ShieldCheck
-                            className="size-4 shrink-0 text-primary"
-                            aria-label={spotSourceLabel(spot.source)}
-                          />
-                        )}
+                        <MapPin
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-label={spotSourceLabel(spot.source)}
+                        />
                         <span className="truncate text-sm font-semibold text-foreground">
                           {spot.name}
                         </span>
