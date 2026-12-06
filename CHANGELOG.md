@@ -19,7 +19,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Teks laporan dibersihkan di server (karakter kontrol dan pemisah Unicode dibuang); pembatas laju per IP juga berlaku di `/api/reports`.
 - Migrasi `005_rls_public_read_only.sql`: RLS aktif di semua tabel, anon dan authenticated hanya bisa membaca.
 - `supabase/.temp/` tidak lagi dilacak git.
-- Diketahui, belum tertutup: tabel PostGIS `spatial_ref_sys` masih bisa ditulis `anon` karena dimiliki `supabase_admin` (migrasi 006 tidak berefek). Aplikasi tidak memakainya saat berjalan.
+- Celah tabel PostGIS `spatial_ref_sys` yang bisa ditulis `anon` ditutup dengan memindahkan produksi ke proyek Supabase baru: PostGIS dipasang di schema `extensions` (migrasi 001), fungsi memakai `search_path = public, extensions`, dan seed 003 menyetel `search_path` yang sama. Proyek lama dijeda dan tidak dipakai lagi.
 
 ### Aksesibilitas
 - Peta punya region berlabel dan ringkasan teks untuk pembaca layar; tautan "Lewati ke panel perjalanan" untuk pengguna keyboard.
