@@ -27,6 +27,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Ditambahkan
 
+- Halaman `/tentang`: asal data, batasan, tanggal data diperbarui, ringkasan privasi (termasuk catatan bahwa foto rambu publik dan metadata EXIF tidak dihapus), dan kontak lewat isu GitHub. Ditautkan dari footer panel.
+- Laporan jukir liar punya kolom opsional "Jumlah yang ditagih (Rp)", tampil di popup. Migrasi `009_sign_report_amount.sql`.
+
 - Laporan rambu P coret dan S coret bisa memuat arah kendaraan dan jarak papan tambahan. Peta menggambar garis jangkauan (baku 30 m menurut PM 13/2014 Pasal 42, atau sesuai papan tambahan). Migrasi `008_sign_report_extent.sql`. Catatan pengembangan lanjutan ada di `docs/rambu-larangan-parkir.md`.
 - Metadata OpenGraph dan Twitter dengan gambar pratinjau tautan baru.
 - `/api/parking-reports` menyimpan ke Supabase (GET, POST, PATCH) bila service role terpasang, dengan pembatas laju per IP; tanpa itu tetap berjalan di mode lokal.

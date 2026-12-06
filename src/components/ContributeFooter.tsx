@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { REPO_URL } from "@/data/data-meta";
 import { cn } from "@/lib/utils";
-
-const REPO_URL = "https://github.com/phowdecayed/parkir-bandung";
 
 function GithubMark() {
   return (
@@ -23,7 +23,10 @@ export function ContributeFooter({ className }: { className?: string }) {
       className={cn("flex items-center justify-between gap-3 p-3", className)}
     >
       <p className="min-w-0 text-xs text-muted-foreground">
-        Proyek sumber terbuka. Bantu perbaiki data dan kode.
+        Proyek sumber terbuka. Bantu perbaiki data dan kode.{" "}
+        <Link href="/tentang" className="text-primary underline">
+          Sumber data &amp; privasi
+        </Link>
       </p>
       <Button
         variant="outline"
