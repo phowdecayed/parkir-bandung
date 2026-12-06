@@ -10,6 +10,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Legenda bisa disembunyikan dan dibuka lagi; terbuka bawaan di desktop, tertutup di mobile.
 - Placeholder kolom pencarian dipersingkat agar tidak terpotong di layar sempit.
 
+### Keamanan
+- Migrasi `005_rls_public_read_only.sql`: RLS aktif di semua tabel, anon dan authenticated hanya bisa membaca.
+- `supabase/.temp/` tidak lagi dilacak git.
+
 ### Aksesibilitas
 - Peta punya region berlabel dan ringkasan teks untuk pembaca layar; tautan "Lewati ke panel perjalanan" untuk pengguna keyboard.
 - Area klik saklar zona diperbesar menjadi 45x30 px (WCAG 2.2 target minimal 24 px).
