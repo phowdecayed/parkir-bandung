@@ -1,6 +1,10 @@
 "use client";
 
-import { spotSourceLabel } from "@/lib/parking-reports";
+import {
+  PLACE_KIND_SHORT,
+  spotPlaceKind,
+  spotSourceLabel,
+} from "@/lib/parking-reports";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Layers } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
@@ -803,6 +807,7 @@ export function ParkingMap({
             icon: nearbyIconId(sp),
             name: sp.name,
             note: [
+              PLACE_KIND_SHORT[spotPlaceKind(sp)],
               sp.vehicles?.length === 1 && sp.vehicles[0] === "motor"
                 ? "Khusus motor"
                 : "",

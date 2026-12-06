@@ -6,6 +6,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Diubah
 
+- Jenis tempat parkir mengikuti Perwal 121/2022 Pasal 1: tepi jalan (TPE), gedung parkir, pelataran parkir. Tampil sebagai badge di kartu dan popup peta, plus filter di panel. Gedung dan pelataran di lingkungan simpul transportasi, pendidikan, atau kesehatan diberi badge tambahan (dikenali dari nama tempat).
+- Panel memuat ringkasan hak pengguna di gedung dan pelataran: masa tenggang 3 menit, karcis wajib, tarif sudah termasuk pajak dan keamanan, ganti rugi lewat asuransi, denda karcis hilang (Perwal 121/2022 Pasal 5, 6, 8, 16).
 - 13 titik parkir contoh (seed manual, bukan data OpenData Bandung) dihapus. Sumber yang tampil kini dua: "Laporan Wargi" dan "OpenStreetMap", di kartu panel dan popup peta.
 - Dua tombol lapor diganti satu tombol "Lapor" di peta (kanan atas di desktop, bilah atas di mobile) yang membuka dialog pemilih berisi penjelasan tiap jenis laporan.
 - Skala peta: satu label jarak di ujung batang, tidak lagi bertumpuk pada zoom dekat.

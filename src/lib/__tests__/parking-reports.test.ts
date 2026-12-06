@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateTariff,
+  spotFacilityGroup,
+  spotPlaceKind,
   validateParkingReport,
   zoneIdAt,
 } from "@/lib/parking-reports";
@@ -48,5 +50,54 @@ describe("parking-reports", () => {
       false,
     );
     expect(validateParkingReport({ ...ok, fee: "free" }).ok).toBe(false);
+  });
+});
+
+describe("jenis tempat parkir dan golongan fasilitas", () => {
+  const base = {
+    id: "x",
+    zoneId: "pusat" as const,
+    address: "",
+    lat: -6.9,
+    lng: 107.6,
+    motorRateMin: 0,
+    motorRateMax: 0,
+    mobilRateMin: 0,
+    mobilRateMax: 0,
+    isVerified: false,
+    legalBasis: "",
+  };
+
+  it("memetakan kategori ke jenis menurut Perwal 121/2022", () => {
+    expect(spotPlaceKind({ ...base, name: "A", category: "osm_street" })).toBe(
+      "tepi_jalan",
+    );
+    expect(
+      spotPlaceKind({ ...base, name: "A", category: "osm_building" }),
+    ).toBe("gedung");
+    expect(spotPlaceKind({ ...base, name: "A", category: "osm_lot" })).toBe(
+      "pelataran",
+    );
+  });
+
+  it("mengenali simpul, pendidikan, dan kesehatan dari nama, bukan tepi jalan", () => {
+    const lot = { ...base, category: "osm_lot" as const };
+    expect(spotFacilityGroup({ ...lot, name: "Parkir Stasiun Bandung" })).toBe(
+      "simpul",
+    );
+    expect(spotFacilityGroup({ ...lot, name: "Parkir RSUD Kota" })).toBe(
+      "kesehatan",
+    );
+    expect(spotFacilityGroup({ ...lot, name: "Parkir Kampus ITB" })).toBe(
+      "pendidikan",
+    );
+    expect(spotFacilityGroup({ ...lot, name: "Parkir Toko Kita" })).toBeNull();
+    expect(
+      spotFacilityGroup({
+        ...base,
+        category: "osm_street",
+        name: "Jl. Stasiun",
+      }),
+    ).toBeNull();
   });
 });

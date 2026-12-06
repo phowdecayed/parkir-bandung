@@ -370,3 +370,54 @@ export function spotSourceLabel(source: string | undefined): string {
     ? SPOT_SOURCE_LABEL.community
     : SPOT_SOURCE_LABEL.osm;
 }
+
+/** Label singkat jenis tempat parkir untuk badge dan filter. */
+export const PLACE_KIND_SHORT: Record<PlaceKind, string> = {
+  gedung: "Gedung parkir",
+  pelataran: "Pelataran parkir",
+  tepi_jalan: "Tepi jalan (TPE)",
+  informal: "Informal",
+};
+
+const KIND_BY_CATEGORY: Record<ParkingCategory, PlaceKind> = {
+  off_street_mall: "gedung",
+  off_street_building: "gedung",
+  off_street_lot: "pelataran",
+  on_street_tpe: "tepi_jalan",
+  on_street_official: "tepi_jalan",
+  osm_building: "gedung",
+  osm_lot: "pelataran",
+  osm_street: "tepi_jalan",
+};
+
+/** Jenis tempat parkir menurut Perwal 121/2022 Pasal 1: tepi jalan umum, gedung parkir, pelataran parkir. */
+export function spotPlaceKind(spot: ParkingSpot): PlaceKind {
+  return KIND_BY_CATEGORY[spot.category] ?? "pelataran";
+}
+
+/** Lingkungan khusus yang punya golongan tarif sendiri (Perwal 121/2022 Pasal 4 ayat 1 huruf b). */
+export type FacilityGroup = "simpul" | "pendidikan" | "kesehatan";
+
+export const FACILITY_GROUP_LABEL: Record<FacilityGroup, string> = {
+  simpul: "Simpul transportasi",
+  pendidikan: "Satuan pendidikan",
+  kesehatan: "Fasilitas kesehatan",
+};
+
+const FACILITY_PATTERNS: [FacilityGroup, RegExp][] = [
+  ["simpul", /\b(terminal|stasiun|bandara|bandar udara)\b/i],
+  [
+    "pendidikan",
+    /\b(universitas|institut|politeknik|sekolah|kampus|sma|smp|smk|itb|upi|unpad|unisba|unpar)\b/i,
+  ],
+  ["kesehatan", /\b(rumah sakit|rsud|rsu|rs|klinik|puskesmas)\b/i],
+];
+
+/** Dikenali dari nama tempat; hanya untuk gedung dan pelataran (di luar badan jalan). */
+export function spotFacilityGroup(spot: ParkingSpot): FacilityGroup | null {
+  if (spotPlaceKind(spot) === "tepi_jalan") return null;
+  for (const [group, pattern] of FACILITY_PATTERNS) {
+    if (pattern.test(spot.name)) return group;
+  }
+  return null;
+}

@@ -18,7 +18,11 @@ import {
 } from "@/components/ReportLauncher";
 import { ReportParkingDialog } from "@/components/ReportParkingDialog";
 import { ParkingReportFeed } from "@/components/ParkingReportFeed";
-import { communitySpotFromReport } from "@/lib/parking-reports";
+import {
+  communitySpotFromReport,
+  spotPlaceKind,
+  type PlaceKind,
+} from "@/lib/parking-reports";
 import { useParkingReports } from "@/lib/parking-reports-store";
 import {
   BANDUNG_RESTRICTED_CORRIDORS,
@@ -216,8 +220,14 @@ export default function HomePage() {
   const reportSpot = allSpots.find((s) => s.id === reportDialog.spotId) ?? null;
 
   const spotsForVehicle = useMemo(
-    () => allSpots.filter((s) => !s.vehicles || s.vehicles.includes(vehicle)),
-    [allSpots, vehicle],
+  const [kindFilter, setKindFilter] = useState<PlaceKind | "semua">("semua");
+    () =>
+      allSpots.filter(
+        (s) =>
+          (!s.vehicles || s.vehicles.includes(vehicle)) &&
+          (kindFilter === "semua" || spotPlaceKind(s) === kindFilter),
+      ),
+    [allSpots, vehicle, kindFilter],
   );
 
   // Parkir yang dipilih langsung dari ikon peta tetapi tidak termasuk 6 terdekat.
@@ -351,6 +361,8 @@ export default function HomePage() {
 
   const routePanelProps = {
     metricsLoading,
+    kindFilter,
+    onKindFilterChange: setKindFilter,
     routeSlot,
     routeLoading,
     onReportTariff: (spotId: string) => setReportDialog({ open: true, spotId }),

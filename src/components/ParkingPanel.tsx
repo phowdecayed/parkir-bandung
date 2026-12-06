@@ -23,6 +23,13 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { ParkingSpotWithDistance } from "@/lib/geo";
 import type { SignReportRecord } from "@/data/bandung-seed";
+import {
+  FACILITY_GROUP_LABEL,
+  PLACE_KIND_SHORT,
+  spotFacilityGroup,
+  spotPlaceKind,
+  type PlaceKind,
+} from "@/lib/parking-reports";
 import { computeReportTrust } from "@/lib/upload-validation";
 import {
   formatRupiah,
@@ -56,18 +63,9 @@ interface ParkingPanelProps {
   onToggleZones: () => void;
   onReportTariff?: (spotId: string) => void;
   footerSlot?: React.ReactNode;
+  kindFilter: PlaceKind | "semua";
+  onKindFilterChange: (kind: PlaceKind | "semua") => void;
 }
-
-const CATEGORY_LABEL: Record<string, string> = {
-  off_street_mall: "Gedung / Mal",
-  off_street_building: "Gedung Parkir",
-  off_street_lot: "Pelataran Resmi",
-  on_street_tpe: "TPE Tepi Jalan",
-  on_street_official: "Tepi Jalan Resmi",
-  osm_lot: "Pelataran",
-  osm_building: "Gedung Parkir",
-  osm_street: "Tepi Jalan",
-};
 
 const SIGN_LABEL: Record<string, string> = {
   p_coret: "Rambu P Coret",
@@ -87,6 +85,8 @@ export function ParkingPanel({
   onSelectSpot,
   onReportTariff,
   footerSlot,
+  kindFilter,
+  onKindFilterChange,
   metricsLoading,
   routeSlot,
   routeLoading,
@@ -230,6 +230,33 @@ export function ParkingPanel({
         </div>
       )}
 
+      {hasDestination && (
+        <ToggleGroup
+          value={[kindFilter]}
+          onValueChange={(vals) => {
+            const next = vals[0];
+            if (next) onKindFilterChange(next as PlaceKind | "semua");
+          }}
+          variant="outline"
+          spacing={0}
+          aria-label="Filter jenis tempat parkir"
+          className="w-full"
+        >
+          <ToggleGroupItem value="semua" size="sm" className="flex-1">
+            Semua
+          </ToggleGroupItem>
+          <ToggleGroupItem value="tepi_jalan" size="sm" className="flex-1">
+            Tepi jalan
+          </ToggleGroupItem>
+          <ToggleGroupItem value="gedung" size="sm" className="flex-1">
+            Gedung
+          </ToggleGroupItem>
+          <ToggleGroupItem value="pelataran" size="sm" className="flex-1">
+            Pelataran
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
+
       {spots.length === 0 && !hasDestination ? null : spots.length === 0 ? (
         <Card className="gap-0 py-0">
           <CardContent className="p-4 text-center text-xs text-muted-foreground">
@@ -309,8 +336,13 @@ export function ParkingPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="outline" className="font-normal">
-                        {CATEGORY_LABEL[spot.category] ?? spot.category}
+                        {PLACE_KIND_SHORT[spotPlaceKind(spot)]}
                       </Badge>
+                      {spotFacilityGroup(spot) && (
+                        <Badge variant="secondary" className="font-normal">
+                          {FACILITY_GROUP_LABEL[spotFacilityGroup(spot)!]}
+                        </Badge>
+                      )}
                       <span
                         className={`text-xs font-semibold ${spot.tariffKnown === false && !spot.isFree ? "text-muted-foreground" : "text-primary"}`}
                       >
@@ -392,6 +424,32 @@ export function ParkingPanel({
             );
           })}
         </div>
+      )}
+
+      {spots.some((s) => spotPlaceKind(s) !== "tepi_jalan") && (
+        <details className="group border bg-muted/25 text-xs">
+          <summary className="flex min-h-9 cursor-pointer items-center px-3 py-2 font-semibold text-foreground">
+            Hak Anda di gedung dan pelataran parkir
+          </summary>
+          <ul className="flex list-disc flex-col gap-1.5 px-3 pb-3 pl-7 text-muted-foreground">
+            <li>
+              Masa tenggang 3 menit: kendaraan yang hanya lewat atau tidak
+              kebagian ruang tidak dikenai tarif.
+            </li>
+            <li>Setiap pengguna wajib diberi karcis sewa parkir.</li>
+            <li>
+              Tarif sudah termasuk pajak parkir dan jaminan keamanan kendaraan.
+            </li>
+            <li>
+              Kendaraan hilang atau rusak karena kelalaian petugas menjadi
+              tanggung jawab penyelenggara melalui asuransi.
+            </li>
+            <li>Karcis hilang dikenai denda Rp25.000 sampai Rp100.000.</li>
+          </ul>
+          <p className="border-t px-3 py-2 text-muted-foreground">
+            Sumber: Perwal Kota Bandung 121/2022, Pasal 5, 6, 8, dan 16.
+          </p>
+        </details>
       )}
 
       {/* Community Geo-Tag Reports with Anti-Troll Rating */}
