@@ -7,7 +7,7 @@ Peta interaktif untuk mencari parkir di Kota Bandung: tempat parkir terdekat dar
 ## Fitur
 
 - **Alur perjalanan:** asal (GPS atau cari lokasi) → berkendara (motor/mobil) → parkir → jalan kaki → tujuan. Rute jalan kaki mengikuti jalur pejalan kaki, bukan garis lurus.
-- **Parkir terdekat:** 477 titik (13 titik resmi + data OpenStreetMap), disaring menurut jenis kendaraan. Tarif yang belum terverifikasi ditandai jelas, tidak dibuat-buat.
+- **Parkir terdekat:** sekitar 340 titik dari OpenStreetMap (lahan minimarket, SPBU, bank, dan ruko disaring), disaring menurut jenis kendaraan dan jenis tempat. Tarif yang belum terverifikasi ditandai jelas, tidak dibuat-buat.
 - **Zonasi seluruh kota:** wilayah dibatasi batas administratif Kota Bandung. Zona (Pusat, Penyangga, Pinggiran) ditentukan dari ruas jalan resmi, lalu dari kelurahan.
 - **Koridor larangan:** garis larangan parkir/berhenti mengikuti geometri jalan OpenStreetMap.
 - **Pelaporan komunitas:** lapor rambu P/S coret, lapor tempat parkir baru (berbayar atau gratis, dengan cek zona dan kewajaran tarif), dan lapor tarif yang tidak sesuai. Laporan masuk ke feed dengan voting "Akurat" atau "Hoaks".
@@ -15,11 +15,11 @@ Peta interaktif untuk mencari parkir di Kota Bandung: tempat parkir terdekat dar
 
 ## Landasan regulasi
 
-| Ruang lingkup | Dasar |
-| --- | --- |
-| Parkir tepi jalan (tarif per zona) | Perda Kota Bandung No. 2 Tahun 2025 |
-| Parkir di luar badan jalan | Perwal Kota Bandung No. 50 Tahun 2026 |
-| Larangan parkir dan berhenti | UU No. 22 Tahun 2009 dan Perda Kota Bandung No. 12 Tahun 2024 |
+| Ruang lingkup                      | Dasar                                                         |
+| ---------------------------------- | ------------------------------------------------------------- |
+| Parkir tepi jalan (tarif per zona) | Perda Kota Bandung No. 2 Tahun 2025                           |
+| Parkir di luar badan jalan         | Perwal Kota Bandung No. 50 Tahun 2026                         |
+| Larangan parkir dan berhenti       | UU No. 22 Tahun 2009 dan Perda Kota Bandung No. 12 Tahun 2024 |
 
 Konstanta tarif ada di `src/lib/regulations.ts`.
 
@@ -42,13 +42,13 @@ Aplikasi berjalan penuh tanpa basis data. Tanpa Supabase, laporan komunitas disi
 
 ### Perintah
 
-| Perintah | Fungsi |
-| --- | --- |
-| `npm run dev` | Server pengembangan |
-| `npm run build` | Build produksi |
-| `npm test` | Tes unit (Vitest) |
-| `npm run lint` | ESLint |
-| `npx tsc --noEmit` | Pemeriksaan tipe |
+| Perintah           | Fungsi              |
+| ------------------ | ------------------- |
+| `npm run dev`      | Server pengembangan |
+| `npm run build`    | Build produksi      |
+| `npm test`         | Tes unit (Vitest)   |
+| `npm run lint`     | ESLint              |
+| `npx tsc --noEmit` | Pemeriksaan tipe    |
 
 ### Supabase (opsional)
 

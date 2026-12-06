@@ -6,6 +6,7 @@ import {
 } from "@/lib/regulations";
 import { BANDUNG_ZONES } from "@/data/bandung-seed";
 import osmRaw from "@/data/osm-parking.json";
+import { isSmallBusinessLot } from "@/lib/osm-filter";
 
 /**
  * Tempat parkir dari OpenStreetMap (© OpenStreetMap contributors, ODbL),
@@ -26,15 +27,22 @@ interface OsmRow {
   c: number;
   s: string;
   m: number;
+  near?: string;
 }
-
-const PUBLIC_ACCESS = new Set(["", "yes", "permissive"]);
 
 function toSpot(row: OsmRow): ParkingSpot | null {
   const zone = detectZoneAtPoint(row.lat, row.lng, BANDUNG_ZONES);
   if (!zone) return null; // di luar batas Kota Bandung
-  // Pelataran tanpa nama yang khusus pelanggan hampir pasti milik toko: sembunyikan.
-  if (!row.n && !PUBLIC_ACCESS.has(row.a)) return null;
+  // Lahan usaha kecil (SPBU, minimarket, bank, ruko) dan pelataran tanpa nama khusus pelanggan.
+  if (
+    isSmallBusinessLot({
+      name: row.n,
+      access: row.a,
+      parking: row.t,
+      near: row.near,
+    })
+  )
+    return null;
 
   const isMotor = row.k === "motor";
   const isBuilding = row.t === "multi-storey" || row.t === "underground";
@@ -47,9 +55,10 @@ function toSpot(row: OsmRow): ParkingSpot | null {
   const mobilRate = isStreet
     ? { min: zoneRef.mobilRatePerHour, max: zoneRef.mobilRatePerHour }
     : off.mobil;
-  const fallbackName = isMotor
-    ? "Parkir motor (tanpa nama)"
-    : "Area parkir (tanpa nama)";
+  const baseName = isMotor ? "Parkir motor" : "Area parkir";
+  const fallbackName = row.near
+    ? `${baseName} dekat ${row.near}`
+    : `${baseName} (tanpa nama)`;
 
   return {
     id: `osm-${row.id}`,

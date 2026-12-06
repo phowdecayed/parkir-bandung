@@ -6,6 +6,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 ### Diubah
 
+- Tagline header tidak lagi menulis "Parkir resmi" (data masih belum terverifikasi): menjadi "Peta parkir, tarif zona & anti-derek".
+- Data parkir OSM disaring: lahan milik usaha kecil (SPBU, minimarket, restoran cepat saji, bank, ruko) dan lahan tanpa nama di sebelahnya disembunyikan, sedangkan mal, stasiun, terminal, rumah sakit, pasar, hotel, kampus, dan gedung parkir tetap tampil walau OSM menandainya khusus pelanggan. Titik turun dari 466 menjadi 339. Titik tanpa nama diberi label "dekat …" dari pencarian terbalik OSM (`scripts/enrich-osm-parking.py`).
 - Jenis tempat parkir mengikuti Perwal 121/2022 Pasal 1: tepi jalan (TPE), gedung parkir, pelataran parkir. Tampil sebagai badge di kartu dan popup peta, plus filter di panel. Gedung dan pelataran di lingkungan simpul transportasi, pendidikan, atau kesehatan diberi badge tambahan (dikenali dari nama tempat).
 - Panel memuat ringkasan hak pengguna di gedung dan pelataran: masa tenggang 3 menit, karcis wajib, tarif sudah termasuk pajak dan keamanan, ganti rugi lewat asuransi, denda karcis hilang (Perwal 121/2022 Pasal 5, 6, 8, 16).
 - Pencarian asal dan tujuan kini langsung: saran muncul saat mengetik (jeda 300 ms, mulai 2 huruf) lewat Photon, bisa dipilih dengan panah dan Enter, dan Enter tanpa memilih akan mengambil hasil teratas. Tombol "Cari" dihapus. Nominatim hanya dipakai sebagai cadangan saat Enter ditekan, sesuai kebijakan layanannya.
