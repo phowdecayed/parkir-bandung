@@ -833,11 +833,11 @@ export function ParkingMap({
         className="h-full w-full"
       />
       <p id="map-summary" className="sr-only">
-        Peta menampilkan {nearbySpots.length} titik parkir, zona tarif, dan
-        koridor larangan di Kota Bandung. Fokuskan peta lalu gunakan tombol
-        panah untuk menggeser serta plus dan minus untuk zoom. Daftar parkir
-        terdekat yang bisa dipilih dengan keyboard tersedia di panel setelah
-        Anda memilih tujuan.
+        Peta menampilkan {nearbySpots.length} titik parkir, zona tarif, dan area
+        yang sering ditertibkan di Kota Bandung. Fokuskan peta lalu gunakan
+        tombol panah untuk menggeser serta plus dan minus untuk zoom. Daftar
+        parkir terdekat yang bisa dipilih dengan keyboard tersedia di panel
+        setelah Anda memilih tujuan.
       </p>
 
       <div
@@ -880,7 +880,7 @@ export function ParkingMap({
                 swatch={
                   <span className="inline-block size-2.5 rounded-full bg-sky-600" />
                 }
-                label="TPE resmi"
+                label="Tepi jalan (TPE)"
               />
               <LegendItem
                 swatch={
@@ -894,7 +894,13 @@ export function ParkingMap({
                 swatch={
                   <span className="inline-block size-2.5 rounded-full border-2 border-red-600 bg-white" />
                 }
-                label="P / S coret"
+                label="P / S coret (laporan warga)"
+              />
+              <LegendItem
+                swatch={
+                  <span className="inline-block h-0 w-4 border-t-[3px] border-dashed border-red-600" />
+                }
+                label="Sering ditertibkan (belum diverifikasi)"
               />
             </LegendGroup>
             {showZones && (

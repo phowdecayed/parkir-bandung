@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Crosshair, Loader2, MapPin, Search } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import { Crosshair, Loader2, MapPin, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { POPULAR_LANDMARKS } from "@/data/bandung-seed";
 import { haversineMeters, isWithinBandungBounds } from "@/lib/geo";
 
@@ -26,6 +25,17 @@ interface SearchBarProps {
   scope?: SearchScope;
   /** Aksi di puncak daftar saran, mis. "Gunakan lokasi saya (GPS)". */
   leadingAction?: { label: string; onSelect: () => void; busy?: boolean };
+  /** Dipanggil saat pengguna menghapus teks dengan tombol X (mis. untuk mereset tujuan). */
+  onClear?: () => void;
+}
+
+const MIN_CHARS = 2;
+const DEBOUNCE_MS = 300;
+
+interface RemoteState {
+  q: string;
+  items: SearchResult[];
+  error: string | null;
 }
 
 const JABAR = { minLat: -7.9, maxLat: -5.9, minLng: 106.3, maxLng: 109.0 };
@@ -76,6 +86,86 @@ function mergeResults(
   return out;
 }
 
+function bboxFor(scope: SearchScope): [number, number, number, number] {
+  return scope === "bandung"
+    ? [107.5, -7.05, 107.76, -6.8]
+    : [JABAR.minLng, JABAR.minLat, JABAR.maxLng, JABAR.maxLat];
+}
+
+/** Saran langsung memakai Photon (berbasis OSM, dibuat untuk autocomplete). */
+async function fetchPhoton(
+  q: string,
+  scope: SearchScope,
+  signal: AbortSignal,
+): Promise<SearchResult[]> {
+  const params = new URLSearchParams({
+    q: scope === "bandung" ? `${q} Bandung` : q,
+    limit: "6",
+    bbox: bboxFor(scope).join(","),
+  });
+  const res = await fetch(`https://photon.komoot.io/api/?${params}`, {
+    signal,
+  });
+  if (!res.ok) throw new Error(`photon ${res.status}`);
+  const data = (await res.json()) as {
+    features: Array<{
+      geometry: { coordinates: [number, number] };
+      properties: Record<string, string | undefined>;
+    }>;
+  };
+  return data.features
+    .map((f) => {
+      const p = f.properties;
+      const street = [p.street, p.housenumber].filter(Boolean).join(" ");
+      const name = p.name || street || p.district || p.city || q;
+      const area = [p.name ? street : "", p.district, p.city]
+        .filter(Boolean)
+        .join(", ");
+      return {
+        name,
+        area,
+        lat: f.geometry.coordinates[1],
+        lng: f.geometry.coordinates[0],
+      };
+    })
+    .filter((r) => inScope(scope, r.lat, r.lng));
+}
+
+/** Cadangan saat Enter ditekan (permintaan eksplisit pengguna, sesuai kebijakan Nominatim). */
+async function fetchNominatim(
+  q: string,
+  scope: SearchScope,
+  signal: AbortSignal,
+): Promise<SearchResult[]> {
+  const [minLng, minLat, maxLng, maxLat] = bboxFor(scope);
+  const params = new URLSearchParams({
+    q: scope === "bandung" ? `${q}, Bandung` : q,
+    format: "json",
+    limit: "5",
+    viewbox: `${minLng},${maxLat},${maxLng},${minLat}`,
+    bounded: "1",
+    countrycodes: "id",
+  });
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/search?${params}`,
+    { headers: { Accept: "application/json" }, signal },
+  );
+  if (!res.ok) throw new Error(`nominatim ${res.status}`);
+  const data = (await res.json()) as Array<{
+    display_name: string;
+    lat: string;
+    lon: string;
+  }>;
+  return data
+    .map((item) => ({
+      name: item.display_name.split(",")[0] || q,
+      area: item.display_name.split(",").slice(1, 3).join(",").trim(),
+      lat: Number(item.lat),
+      lng: Number(item.lon),
+    }))
+    .filter((r) => inScope(scope, r.lat, r.lng));
+}
+
 export function SearchBar({
   onSelectLocation,
   initialQuery = "",
@@ -83,136 +173,185 @@ export function SearchBar({
   ariaLabel = "Ke: cari tujuan di Bandung",
   scope = "bandung",
   leadingAction,
+  onClear,
 }: SearchBarProps) {
   const [query, setQuery] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [searched, setSearched] = useState(false);
+  const [remote, setRemote] = useState<RemoteState | null>(null);
+  const [active, setActive] = useState(-1);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
 
   const placeLabel = scope === "bandung" ? "di Bandung" : "di Jawa Barat";
+  const trimmed = query.trim();
+  const isSearching = trimmed.length >= MIN_CHARS;
+  const local = useMemo(() => matchLocal(trimmed), [trimmed]);
+  const remoteNow = remote && remote.q === trimmed ? remote : null;
+  const results = useMemo(
+    () => (isSearching ? mergeResults(local, remoteNow?.items ?? []) : []),
+    [isSearching, local, remoteNow],
+  );
+  const listToShow = isSearching ? results : POPULAR_LANDMARKS;
+  const noResults =
+    isSearching && !loading && remoteNow !== null && results.length === 0;
+  const searchError =
+    isSearching && results.length === 0 ? (remoteNow?.error ?? null) : null;
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
-
-    setLoading(true);
-    setOpen(true);
-    setSearchError(null);
-    setSearched(false);
-
-    // Nama yang dipilih dari rekomendasi (mis. "Jalan Braga / Braga CityWalk") tidak dikenali
-    // geocoder, jadi cocokkan dulu ke daftar lokal, lalu gabungkan dengan hasil geocoder.
-    const local = matchLocal(trimmed);
-    const base = trimmed.split(/[/(]/)[0].trim() || trimmed;
-    try {
-      const params = new URLSearchParams({
-        q: scope === "bandung" ? `${base}, Bandung` : base,
-        format: "json",
-        limit: "5",
-        viewbox:
-          scope === "bandung"
-            ? "107.50,-6.80,107.76,-7.05"
-            : `${JABAR.minLng},${JABAR.maxLat},${JABAR.maxLng},${JABAR.minLat}`,
-        bounded: "1",
-        countrycodes: "id",
-      });
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?${params.toString()}`,
-        { headers: { Accept: "application/json" } },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as Array<{
-          display_name: string;
-          lat: string;
-          lon: string;
-        }>;
-        const remote = data
-          .map((item) => ({
-            name: item.display_name.split(",")[0] || trimmed,
-            area: item.display_name.split(",").slice(1, 3).join(",").trim(),
-            lat: Number(item.lat),
-            lng: Number(item.lon),
-          }))
-          .filter((item) => inScope(scope, item.lat, item.lng));
-        setResults(mergeResults(local, remote));
-      } else {
-        setResults(local);
-        if (local.length === 0) {
-          setSearchError(
-            "Layanan pencarian sedang bermasalah. Coba lagi sebentar.",
-          );
-        }
-      }
-      setSearched(true);
-    } catch {
-      setResults(local);
-      setSearched(true);
-      setSearchError(
-        local.length > 0
-          ? "Tidak ada koneksi. Menampilkan tempat populer yang cocok."
-          : "Tidak ada koneksi. Periksa jaringan Anda lalu coba lagi.",
-      );
-    } finally {
-      setLoading(false);
-    }
+  function cancelPending() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    abort.current?.abort();
+    abort.current = null;
   }
 
-  const noResults =
-    searched && query.trim() !== "" && results.length === 0 && !searchError;
-  const showResults = searched && query.trim() !== "" && results.length > 0;
-  const listToShow = showResults
-    ? results
-    : noResults || searchError
-      ? []
-      : POPULAR_LANDMARKS;
-
   function pick(item: SearchResult) {
+    cancelPending();
+    setLoading(false);
     onSelectLocation(item);
     setQuery(item.name);
+    setActive(-1);
     setOpen(false);
   }
 
+  async function runSearch(q: string, pickFirst: boolean) {
+    abort.current?.abort();
+    const ctl = new AbortController();
+    abort.current = ctl;
+    setLoading(true);
+    // Nama dari rekomendasi (mis. "Jalan Braga / Braga CityWalk") tidak dikenali geocoder.
+    const base = q.split(/[/(]/)[0].trim() || q;
+    let items: SearchResult[] = [];
+    let error: string | null = null;
+    try {
+      items = await fetchPhoton(base, scope, ctl.signal);
+      if (pickFirst && items.length === 0 && matchLocal(q).length === 0) {
+        items = await fetchNominatim(base, scope, ctl.signal);
+      }
+    } catch {
+      if (ctl.signal.aborted) return;
+      try {
+        items = await fetchNominatim(base, scope, ctl.signal);
+      } catch {
+        if (ctl.signal.aborted) return;
+        error =
+          matchLocal(q).length > 0
+            ? "Tidak ada koneksi. Menampilkan tempat populer yang cocok."
+            : "Tidak ada koneksi. Periksa jaringan Anda lalu coba lagi.";
+      }
+    }
+    if (ctl.signal.aborted) return;
+    setRemote({ q, items, error });
+    setLoading(false);
+    if (pickFirst) {
+      const first = mergeResults(matchLocal(q), items)[0];
+      if (first) pick(first);
+    }
+  }
+
+  function handleChange(value: string) {
+    setQuery(value);
+    setActive(-1);
+    setOpen(true);
+    cancelPending();
+    const t = value.trim();
+    if (t.length < MIN_CHARS) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    timer.current = setTimeout(() => void runSearch(t, false), DEBOUNCE_MS);
+  }
+
+  function handleClear() {
+    cancelPending();
+    setLoading(false);
+    setQuery("");
+    setRemote(null);
+    setActive(-1);
+    onClear?.();
+    inputRef.current?.focus();
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      setOpen(false);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setOpen(true);
+      const n = listToShow.length;
+      if (n === 0) return;
+      setActive((a) =>
+        e.key === "ArrowDown" ? (a + 1) % n : a <= 0 ? n - 1 : a - 1,
+      );
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const chosen = active >= 0 ? listToShow[active] : undefined;
+      if (chosen) pick(chosen);
+      else if (isSearching && results.length > 0) pick(results[0]);
+      else if (isSearching) {
+        cancelPending();
+        setOpen(true);
+        void runSearch(trimmed, true);
+      }
+    }
+  }
+
   return (
-    <div className="relative w-full">
-      <form onSubmit={handleSearch} className="flex gap-2">
-        <div className="relative flex-1">
+    <div
+      className="relative w-full"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <div className="relative">
+        {loading ? (
+          <Loader2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+        ) : (
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onFocus={() => setOpen(true)}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSearched(false);
-              setSearchError(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setOpen(false);
-            }}
-            aria-expanded={open}
-            aria-haspopup="listbox"
-            autoComplete="off"
-            placeholder={placeholder}
-            className="pl-9 pr-3"
-            aria-label={ariaLabel}
-          />
-        </div>
-        <Button type="submit" size="sm" variant="outline" disabled={loading}>
-          {loading ? <Loader2 className="size-4 animate-spin" /> : "Cari"}
-        </Button>
-      </form>
+        )}
+        <Input
+          ref={inputRef}
+          role="combobox"
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => handleChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            open && active >= 0 ? `${listId}-${active}` : undefined
+          }
+          enterKeyHint="search"
+          autoComplete="off"
+          placeholder={placeholder}
+          className="pl-9 pr-9"
+          aria-label={ariaLabel}
+        />
+        {query !== "" && (
+          <button
+            type="button"
+            onClick={handleClear}
+            aria-label="Hapus teks pencarian"
+            className="absolute right-0.5 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
 
       {open && (
         <div className="absolute left-0 right-0 top-11 z-30 max-h-64 overflow-y-auto rounded-lg border bg-popover p-1.5 shadow-lg">
           <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-muted-foreground">
             <span>
-              {showResults
-                ? "Hasil Pencarian"
-                : noResults
+              {isSearching
+                ? noResults
                   ? "Tidak ditemukan"
-                  : "Tempat Populer Bandung"}
+                  : "Hasil Pencarian"
+                : "Tempat Populer Bandung"}
             </span>
             <button
               type="button"
@@ -240,31 +379,43 @@ export function SearchBar({
               {leadingAction.label}
             </button>
           )}
+          <p role="status" className="sr-only">
+            {loading
+              ? "Mencari…"
+              : isSearching
+                ? `${results.length} hasil ditemukan`
+                : ""}
+          </p>
           {(noResults || searchError) && (
-            <p
-              role="status"
-              className="px-2.5 py-2 text-xs text-muted-foreground"
-            >
+            <p className="px-2.5 py-2 text-xs text-muted-foreground">
               {searchError ??
-                `Tidak ada hasil untuk "${query.trim()}" ${placeLabel}. Coba nama jalan atau landmark lain.`}
+                `Tidak ada hasil untuk "${trimmed}" ${placeLabel}. Coba nama jalan atau landmark lain.`}
             </p>
           )}
-          {listToShow.map((item) => (
-            <button
-              key={`${item.name}-${item.lat}-${item.lng}`}
-              type="button"
-              onClick={() => pick(item)}
-              className="flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-accent"
-            >
-              <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-              <div className="min-w-0">
-                <div className="truncate font-medium">{item.name}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {item.area}
+          <div id={listId} role="listbox" aria-label="Saran lokasi">
+            {listToShow.map((item, i) => (
+              <div
+                key={`${item.name}-${item.lat}-${item.lng}`}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(item)}
+                onMouseEnter={() => setActive(i)}
+                className={`flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-sm ${
+                  i === active ? "bg-accent" : "hover:bg-accent"
+                }`}
+              >
+                <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{item.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {item.area}
+                  </div>
                 </div>
               </div>
-            </button>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>

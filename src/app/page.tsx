@@ -152,6 +152,19 @@ export default function HomePage() {
     });
   }
 
+  function handleClearDestination() {
+    setDestination(null);
+    setSelectedSpotId(null);
+    setPinned(null);
+  }
+
+  function handleReset() {
+    handleClearDestination();
+    setOrigin(null);
+    setGeoError(null);
+    setKindFilter("semua");
+  }
+
   function handleLocate() {
     setGeoError(null);
     if (!navigator.geolocation) {
@@ -571,6 +584,8 @@ export default function HomePage() {
             geoError={geoError}
             onLocate={handleLocate}
             onClearOrigin={() => setOrigin(null)}
+            onClearDestination={handleClearDestination}
+            onReset={handleReset}
             onSelectDestination={(loc) => {
               setDestination({ name: loc.name, lat: loc.lat, lng: loc.lng });
               setSelectedSpotId(null);
@@ -628,6 +643,8 @@ export default function HomePage() {
             geoError={geoError}
             onLocate={handleLocate}
             onClearOrigin={() => setOrigin(null)}
+            onClearDestination={handleClearDestination}
+            onReset={handleReset}
             onSelectDestination={(loc) => {
               setDestination({ name: loc.name, lat: loc.lat, lng: loc.lng });
               setSelectedSpotId(null);

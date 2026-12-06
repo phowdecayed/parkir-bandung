@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchBar } from "@/components/SearchBar";
 
@@ -13,6 +13,9 @@ interface TripPlannerProps {
   geoError: string | null;
   onLocate: () => void;
   onClearOrigin: () => void;
+  onClearDestination: () => void;
+  /** Hapus asal dan tujuan sekaligus. */
+  onReset: () => void;
   onSelectOrigin: (loc: { name: string; lat: number; lng: number }) => void;
   onSelectDestination: (loc: {
     name: string;
@@ -30,6 +33,8 @@ export function TripPlanner({
   geoError,
   onLocate,
   onClearOrigin,
+  onClearDestination,
+  onReset,
   onSelectOrigin,
   onSelectDestination,
 }: TripPlannerProps) {
@@ -85,10 +90,23 @@ export function TripPlanner({
           <SearchBar
             key={destinationKey}
             initialQuery={destinationName}
+            onClear={onClearDestination}
             onSelectLocation={onSelectDestination}
           />
         </div>
       </div>
+      {(originLabel || destinationName) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={onReset}
+          className="self-end"
+        >
+          <RotateCcw className="size-3.5" />
+          Reset asal dan tujuan
+        </Button>
+      )}
     </div>
   );
 }

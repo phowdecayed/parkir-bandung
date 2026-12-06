@@ -8,6 +8,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 - Jenis tempat parkir mengikuti Perwal 121/2022 Pasal 1: tepi jalan (TPE), gedung parkir, pelataran parkir. Tampil sebagai badge di kartu dan popup peta, plus filter di panel. Gedung dan pelataran di lingkungan simpul transportasi, pendidikan, atau kesehatan diberi badge tambahan (dikenali dari nama tempat).
 - Panel memuat ringkasan hak pengguna di gedung dan pelataran: masa tenggang 3 menit, karcis wajib, tarif sudah termasuk pajak dan keamanan, ganti rugi lewat asuransi, denda karcis hilang (Perwal 121/2022 Pasal 5, 6, 8, 16).
+- Pencarian asal dan tujuan kini langsung: saran muncul saat mengetik (jeda 300 ms, mulai 2 huruf) lewat Photon, bisa dipilih dengan panah dan Enter, dan Enter tanpa memilih akan mengambil hasil teratas. Tombol "Cari" dihapus. Nominatim hanya dipakai sebagai cadangan saat Enter ditekan, sesuai kebijakan layanannya.
+- Tombol X di kolom pencarian dan tombol "Reset asal dan tujuan" untuk mengosongkan perjalanan.
+- Koridor larangan: tidak ada sumber resmi Kota Bandung untuk keempatnya. Koridor Dago/Juanda dihapus; Asia Afrika, Braga, dan Pasupati tetap digambar tetapi teksnya diganti menjadi "sering ditertibkan / belum diverifikasi" dan tidak lagi mengklaim rambu atau dasar hukum tertentu.
+- Dua laporan rambu contoh dan 13 titik parkir contoh dihapus dari kode dan dari database (migrasi 007).
 - 13 titik parkir contoh (seed manual, bukan data OpenData Bandung) dihapus. Sumber yang tampil kini dua: "Laporan Wargi" dan "OpenStreetMap", di kartu panel dan popup peta.
 - Dua tombol lapor diganti satu tombol "Lapor" di peta (kanan atas di desktop, bilah atas di mobile) yang membuka dialog pemilih berisi penjelasan tiap jenis laporan.
 - Skala peta: satu label jarak di ujung batang, tidak lagi bertumpuk pada zoom dekat.

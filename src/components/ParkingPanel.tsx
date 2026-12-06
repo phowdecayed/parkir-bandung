@@ -203,10 +203,11 @@ export function ParkingPanel({
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <div className="flex flex-col gap-0.5">
             <AlertTitle className="text-xs font-semibold">
-              Area larangan parkir/stop di sekitar tujuan
+              Area rawan penertiban di sekitar tujuan (belum diverifikasi)
             </AlertTitle>
             <AlertDescription className="line-clamp-2 text-xs">
-              {nearbyWarnings[0]} (Risiko derek {formatRupiah(towFee)}).
+              {nearbyWarnings[0]} Periksa rambu di lokasi; risiko derek{" "}
+              {formatRupiah(towFee)} bila melanggar.
             </AlertDescription>
           </div>
         </Alert>
