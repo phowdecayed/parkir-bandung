@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatTariffRange,
+  getOnStreetZoneTariff,
+  OFF_STREET_TARIFFS_PERWAL_50_2026,
+  ZONE_METADATA,
+} from "../regulations";
+import {
+  detectZoneAtPoint,
+  findNearestParkingSpots,
+  haversineMeters,
+  isWithinBandungBounds,
+} from "../geo";
+import { BANDUNG_PARKING_SPOTS, BANDUNG_ZONES } from "../../data/bandung-seed";
+
+describe("Bandung Parking Regulations (Perda 2/2025 & Perwal 50/2026)", () => {
+  it("returns correct on-street hourly rates per zone and vehicle", () => {
+    expect(getOnStreetZoneTariff("pusat", "motor")).toBe(3000);
+    expect(getOnStreetZoneTariff("pusat", "mobil")).toBe(5000);
+    expect(getOnStreetZoneTariff("penyangga", "motor")).toBe(2000);
+    expect(getOnStreetZoneTariff("penyangga", "mobil")).toBe(4000);
+    expect(getOnStreetZoneTariff("pinggiran", "motor")).toBe(2000);
+    expect(getOnStreetZoneTariff("pinggiran", "mobil")).toBe(3000);
+  });
+
+  it("includes Perwal 50/2026 off-street tariff ranges", () => {
+    expect(OFF_STREET_TARIFFS_PERWAL_50_2026.motor).toEqual({
+      min: 3000,
+      max: 5000,
+    });
+    expect(OFF_STREET_TARIFFS_PERWAL_50_2026.mobil).toEqual({
+      min: 4000,
+      max: 7000,
+    });
+    expect(formatTariffRange(4000, 7000)).toBe("Rp4.000 - Rp7.000/jam");
+    expect(formatTariffRange(5000, 5000)).toBe("Rp5.000/jam");
+    expect(ZONE_METADATA.pusat.name).toBe("Zona Pusat Kota");
+  });
+});
+
+describe("Geo utilities & Bandung Zone Detection", () => {
+  it("validates coordinates inside and outside Bandung bounding box", () => {
+    // Alun-alun Bandung
+    expect(isWithinBandungBounds(-6.9218, 107.6071)).toBe(true);
+    // Jakarta Monas (outside)
+    expect(isWithinBandungBounds(-6.1754, 106.8272)).toBe(false);
+    // Invalid NaN
+    expect(isWithinBandungBounds(Number.NaN, 107.6)).toBe(false);
+  });
+
+  it("detects Pusat, Penyangga, and Pinggiran zones accurately", () => {
+    // Braga / Alun-Alun -> Pusat
+    expect(detectZoneAtPoint(-6.9175, 107.6095, BANDUNG_ZONES)?.id).toBe(
+      "pusat",
+    );
+    // Dipati Ukur -> Penyangga
+    expect(detectZoneAtPoint(-6.8906, 107.6156, BANDUNG_ZONES)?.id).toBe(
+      "penyangga",
+    );
+    // Cibiru / Gedebage -> Pinggiran
+    expect(detectZoneAtPoint(-6.9355, 107.7175, BANDUNG_ZONES)?.id).toBe(
+      "pinggiran",
+    );
+  });
+
+  it("computes haversine distance and sorts nearest parking spots", () => {
+    const d = haversineMeters(-6.9175, 107.6095, -6.9218, 107.6071);
+    expect(d).toBeGreaterThan(400);
+    expect(d).toBeLessThan(700);
+
+    const nearest = findNearestParkingSpots(
+      -6.9175,
+      107.6095,
+      BANDUNG_PARKING_SPOTS,
+      2000,
+      5,
+    );
+    expect(nearest.length).toBeGreaterThan(0);
+    expect(nearest[0].distanceMeters).toBeLessThanOrEqual(
+      nearest[nearest.length - 1].distanceMeters,
+    );
+  });
+});

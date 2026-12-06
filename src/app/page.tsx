@@ -1,0 +1,695 @@
+"use client";
+
+import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, MapPinned, MapPinPlus } from "lucide-react";
+import { ParkingMap, type ActiveMapRoute } from "@/components/ParkingMap";
+import { ParkingPanel } from "@/components/ParkingPanel";
+import { Button } from "@/components/ui/button";
+import { TripPlanner } from "@/components/TripPlanner";
+import {
+  RouteSummary,
+  formatLeg,
+  type LegState,
+} from "@/components/RouteSummary";
+import { ReportSignDialog } from "@/components/ReportSignDialog";
+import { ReportParkingDialog } from "@/components/ReportParkingDialog";
+import { ParkingReportFeed } from "@/components/ParkingReportFeed";
+import { communitySpotFromReport } from "@/lib/parking-reports";
+import { useParkingReports } from "@/lib/parking-reports-store";
+import {
+  BANDUNG_RESTRICTED_CORRIDORS,
+  BANDUNG_ZONES,
+  INITIAL_COMMUNITY_REPORTS,
+  type SignReportRecord,
+} from "@/data/bandung-seed";
+import {
+  detectZoneAtPoint,
+  findNearestParkingSpots,
+  haversineMeters,
+} from "@/lib/geo";
+import type { VehicleType } from "@/lib/regulations";
+import { computeReportTrust } from "@/lib/upload-validation";
+
+type SpotMetrics = Record<
+  string,
+  { distanceMeters: number; durationMinutes: number }
+>;
+const EMPTY_METRICS: SpotMetrics = {};
+
+interface RouteApiData {
+  source?: "osrm" | "fallback";
+  distanceMeters: number;
+  durationMinutes: number;
+  geometry: { type: "LineString"; coordinates: [number, number][] };
+}
+interface LegResult {
+  key: string;
+  route: ActiveMapRoute | null;
+}
+
+async function fetchLeg(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+  profile: "foot" | "driving",
+): Promise<RouteApiData | null> {
+  const params = new URLSearchParams({
+    fromLat: String(from.lat),
+    fromLng: String(from.lng),
+    toLat: String(to.lat),
+    toLng: String(to.lng),
+    profile,
+  });
+  try {
+    const res = await fetch(`/api/route?${params.toString()}`);
+    return res.ok ? ((await res.json()) as RouteApiData) : null;
+  } catch {
+    return null;
+  }
+}
+
+function legStatus(
+  key: string | null,
+  result: LegResult | null,
+): LegState["status"] {
+  if (!key) return "idle";
+  if (result?.key !== key) return "loading";
+  return result.route ? "ready" : "error";
+}
+
+export default function HomePage() {
+  // Belum ada tujuan di awal: peta menampilkan seluruh kota dan pengguna memilih sendiri.
+  const [destination, setDestination] = useState<{
+    name: string;
+    lat: number;
+    lng: number;
+  } | null>(null);
+  const [vehicle, setVehicle] = useState<VehicleType>("mobil");
+  const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
+  // Titik awal pengguna (opsional) dipisah dari tujuan. Hasil tiap kaki rute disimpan
+  // bersama kunci permintaannya; status loading/error diturunkan dengan membandingkan
+  // kunci, tanpa setState sinkron di dalam effect.
+  const [origin, setOrigin] = useState<{
+    lat: number;
+    lng: number;
+    label: string;
+  } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const [walkResult, setWalkResult] = useState<LegResult | null>(null);
+  const [driveResult, setDriveResult] = useState<LegResult | null>(null);
+  const [osmMetrics, setOsmMetrics] = useState<{
+    key: string;
+    bySpot: SpotMetrics;
+  }>({
+    key: "",
+    bySpot: EMPTY_METRICS,
+  });
+  const [showZones, setShowZones] = useState(true);
+  const [mobileExpanded, setMobileExpanded] = useState(true);
+  const [reports, setReports] = useState<SignReportRecord[]>(
+    INITIAL_COMMUNITY_REPORTS,
+  );
+  const [ratedReportIds, setRatedReportIds] = useState<
+    Record<string, "confirm" | "flag_troll">
+  >({});
+
+  function handleRateReport(id: string, action: "confirm" | "flag_troll") {
+    if (ratedReportIds[id]) return;
+    setRatedReportIds((prev) => ({ ...prev, [id]: action }));
+
+    setReports((prev) =>
+      prev.map((rep) => {
+        if (rep.id !== id) return rep;
+        const nextConfirm =
+          rep.confirmationsCount + (action === "confirm" ? 1 : 0);
+        const nextRemoval =
+          rep.removalsCount + (action === "flag_troll" ? 1 : 0);
+        const trust = computeReportTrust(nextConfirm, nextRemoval);
+        return {
+          ...rep,
+          confirmationsCount: nextConfirm,
+          removalsCount: nextRemoval,
+          status: trust.status,
+        };
+      }),
+    );
+
+    fetch("/api/reports", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action }),
+    }).catch(() => {
+      // Keep optimistic state if offline
+    });
+  }
+
+  function handleLocate() {
+    setGeoError(null);
+    if (!navigator.geolocation) {
+      setGeoError("Browser tidak mendukung geolokasi.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setOrigin({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          label: "Lokasi saya (GPS)",
+        });
+      },
+      (err) => {
+        setLocating(false);
+        setGeoError(
+          err.code === err.PERMISSION_DENIED
+            ? "Izin lokasi ditolak. Aktifkan lewat pengaturan browser."
+            : "Lokasi tidak tersedia. Coba lagi atau periksa GPS.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
+  useEffect(() => {
+    fetch("/api/reports")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { reports?: SignReportRecord[] } | null) => {
+        if (data?.reports && data.reports.length > 0) {
+          setReports(data.reports);
+        }
+      })
+      .catch(() => {
+        // Keep initial seed reports on network failure
+      });
+  }, []);
+
+  const detectedZone = useMemo(
+    () =>
+      destination
+        ? detectZoneAtPoint(destination.lat, destination.lng, BANDUNG_ZONES)
+        : null,
+    [destination],
+  );
+
+  const parkingReports = useParkingReports();
+  const allSpots = useMemo(() => {
+    const community = parkingReports
+      .map(communitySpotFromReport)
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    return [...community, ...ALL_PARKING_SPOTS];
+  }, [parkingReports]);
+  const [reportDialog, setReportDialog] = useState<{
+    open: boolean;
+    spotId: string | null;
+  }>({
+    open: false,
+    spotId: null,
+  });
+  const reportSpot = allSpots.find((s) => s.id === reportDialog.spotId) ?? null;
+
+  const spotsForVehicle = useMemo(
+    () => allSpots.filter((s) => !s.vehicles || s.vehicles.includes(vehicle)),
+    [allSpots, vehicle],
+  );
+
+  // Parkir yang dipilih langsung dari ikon peta tetapi tidak termasuk 6 terdekat.
+  const [pinned, setPinned] = useState<{ destKey: string; id: string } | null>(
+    null,
+  );
+
+  const nearestSpots = useMemo(() => {
+    if (!destination) return [];
+    const base = findNearestParkingSpots(
+      destination.lat,
+      destination.lng,
+      spotsForVehicle,
+      2500,
+      6,
+    );
+    const dk = `${destination.lat},${destination.lng}`;
+    if (
+      pinned &&
+      pinned.destKey === dk &&
+      !base.some((b) => b.id === pinned.id)
+    ) {
+      const extra = findNearestParkingSpots(
+        destination.lat,
+        destination.lng,
+        spotsForVehicle.filter((s) => s.id === pinned.id),
+        Infinity,
+        1,
+      );
+      if (extra.length > 0) return [extra[0], ...base].slice(0, 6);
+    }
+    return base;
+  }, [destination, spotsForVehicle, pinned]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!destination) return;
+    const metricsKey = `${destination.lat},${destination.lng}`;
+
+    Promise.all(
+      nearestSpots.map(async (spot) => {
+        // Jarak jalan kaki dari parkir ke tujuan (urutan "terdekat" mengikuti ini)
+        const data = await fetchLeg(spot, destination, "foot");
+        return data ? ([spot.id, data] as const) : null;
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      const next: SpotMetrics = {};
+      for (const entry of entries) {
+        if (entry) {
+          next[entry[0]] = entry[1];
+        }
+      }
+      setOsmMetrics({ key: metricsKey, bySpot: next });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destination, nearestSpots]);
+
+  const destKey = destination
+    ? `${destination.lat},${destination.lng}`
+    : "none";
+  const osmMetricsBySpot =
+    osmMetrics.key === destKey ? osmMetrics.bySpot : EMPTY_METRICS;
+  const metricsLoading = nearestSpots.length > 0 && osmMetrics.key !== destKey;
+
+  const selectedSpot =
+    nearestSpots.find((sp) => sp.id === selectedSpotId) ?? null;
+  const originKey = origin ? `${origin.lat},${origin.lng}` : null;
+  const walkKey = selectedSpotId ? `${destKey}|${selectedSpotId}|foot` : null;
+  const driveKey =
+    selectedSpotId && originKey
+      ? `${originKey}|${selectedSpotId}|driving`
+      : null;
+
+  const walkStatus = legStatus(walkKey, walkResult);
+  const driveStatus = legStatus(driveKey, driveResult);
+  const walk: LegState = {
+    status: walkStatus,
+    route: walkStatus === "ready" ? (walkResult?.route ?? null) : null,
+  };
+  const drive: LegState = {
+    status: driveStatus,
+    route: driveStatus === "ready" ? (driveResult?.route ?? null) : null,
+  };
+  const routeLoading = walkStatus === "loading" || driveStatus === "loading";
+
+  // Garis di peta baru digambar setelah semua kaki yang diminta selesai dimuat,
+  // supaya kamera hanya fit satu kali.
+  const routeLegs = useMemo(
+    () =>
+      routeLoading
+        ? []
+        : ([walk.route, drive.route].filter(Boolean) as ActiveMapRoute[]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routeLoading, walkResult, driveResult, walkKey, driveKey],
+  );
+
+  const displaySpots = useMemo(
+    () =>
+      nearestSpots
+        .map((spot) => {
+          const osm = osmMetricsBySpot[spot.id];
+          return osm
+            ? {
+                ...spot,
+                distanceMeters: osm.distanceMeters,
+                walkingMinutes: osm.durationMinutes,
+              }
+            : spot;
+        })
+        .sort((a, b) => a.distanceMeters - b.distanceMeters),
+    [nearestSpots, osmMetricsBySpot],
+  );
+
+  const routeSlot = selectedSpot ? (
+    <RouteSummary
+      spotName={selectedSpot.name}
+      destinationName={destination?.name ?? "tujuan"}
+      originLabel={origin?.label ?? null}
+      vehicle={vehicle}
+      locating={locating}
+      drive={drive}
+      walk={walk}
+      onLocate={handleLocate}
+      onClose={() => setSelectedSpotId(null)}
+    />
+  ) : null;
+
+  const routePanelProps = {
+    metricsLoading,
+    routeSlot,
+    routeLoading,
+    onReportTariff: (spotId: string) => setReportDialog({ open: true, spotId }),
+    footerSlot: <ParkingReportFeed />,
+  };
+
+  const sheetTitle = (() => {
+    if (!selectedSpot) {
+      return destination
+        ? `${displaySpots.length} parkir terdekat`
+        : "Pilih tujuan untuk melihat parkir";
+    }
+    if (routeLoading) return "Menghitung rute…";
+    if (walk.route && drive.route) {
+      return `Total ± ${walk.route.durationMinutes + drive.route.durationMinutes} mnt · ${selectedSpot.name}`;
+    }
+    if (walk.route) return `Parkir → tujuan · ${formatLeg(walk.route)}`;
+    return selectedSpot.name;
+  })();
+
+  // Kaki jalan kaki: parkir -> tujuan
+  useEffect(() => {
+    if (!selectedSpotId || !destination) return;
+    const spot = nearestSpots.find((s) => s.id === selectedSpotId);
+    if (!spot) return;
+    let cancelled = false;
+    const key = `${destination.lat},${destination.lng}|${selectedSpotId}|foot`;
+    fetchLeg(spot, destination, "foot").then((data) => {
+      if (cancelled) return;
+      setWalkResult({
+        key,
+        route: data && {
+          spotId: spot.id,
+          spotName: spot.name,
+          profile: "foot",
+          approximate: data.source === "fallback",
+          distanceMeters: data.distanceMeters,
+          durationMinutes: data.durationMinutes,
+          geometry: data.geometry,
+        },
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSpotId, destination, nearestSpots]);
+
+  // Kaki berkendara: lokasi pengguna -> parkir (hanya parkir terpilih, hanya bila lokasi aktif)
+  useEffect(() => {
+    if (!selectedSpotId || !origin) return;
+    const spot = nearestSpots.find((s) => s.id === selectedSpotId);
+    if (!spot) return;
+    let cancelled = false;
+    const key = `${origin.lat},${origin.lng}|${selectedSpotId}|driving`;
+    fetchLeg(origin, spot, "driving").then((data) => {
+      if (cancelled) return;
+      setDriveResult({
+        key,
+        route: data && {
+          spotId: spot.id,
+          spotName: spot.name,
+          profile: "driving",
+          approximate: data.source === "fallback",
+          distanceMeters: data.distanceMeters,
+          durationMinutes: data.durationMinutes,
+          geometry: data.geometry,
+        },
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSpotId, origin, nearestSpots]);
+
+  const visibleReports = useMemo(
+    () =>
+      reports.filter(
+        (rep) =>
+          rep.status !== "removed" &&
+          (rep.vehicleScope === "semua" || rep.vehicleScope === vehicle),
+      ),
+    [reports, vehicle],
+  );
+
+  const nearbyReports = useMemo(
+    () =>
+      destination
+        ? visibleReports.filter(
+            (rep) =>
+              haversineMeters(
+                destination.lat,
+                destination.lng,
+                rep.lat,
+                rep.lng,
+              ) <= 1000,
+          )
+        : [],
+    [destination, visibleReports],
+  );
+
+  const nearbyWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    if (!destination) return warnings;
+    for (const corridor of BANDUNG_RESTRICTED_CORRIDORS) {
+      const nearCorridor = corridor.paths.some((path) =>
+        path.some(
+          ([lng, lat]) =>
+            haversineMeters(destination.lat, destination.lng, lat, lng) <= 280,
+        ),
+      );
+      if (nearCorridor) {
+        warnings.push(`${corridor.title}: ${corridor.description}`);
+      }
+    }
+    for (const rep of visibleReports) {
+      if (
+        haversineMeters(destination.lat, destination.lng, rep.lat, rep.lng) <=
+        250
+      ) {
+        warnings.push(
+          `Laporan warga (${rep.signType.replace("_", " ")}): ${
+            rep.streetName || rep.notes || "Area terlarang"
+          }`,
+        );
+      }
+    }
+    return warnings;
+  }, [destination, visibleReports]);
+
+  return (
+    <div className="relative h-dvh w-screen overflow-hidden bg-background">
+      {/* Full-bleed Map Viewport */}
+      <ParkingMap
+        sheetExpanded={mobileExpanded}
+        spots={displaySpots}
+        restrictedCorridors={BANDUNG_RESTRICTED_CORRIDORS}
+        reports={visibleReports}
+        destination={destination}
+        selectedSpotId={selectedSpotId}
+        nearbySpots={spotsForVehicle}
+        onPickNearby={(id) => {
+          if (!destination) return; // tanpa tujuan, ikon hanya menampilkan popup nama
+          setPinned({ destKey: `${destination.lat},${destination.lng}`, id });
+          setSelectedSpotId(id);
+          setMobileExpanded(true);
+        }}
+        routeLegs={routeLegs}
+        origin={origin}
+        showZones={showZones}
+        onSelectSpot={(id) => {
+          setSelectedSpotId(id);
+          setMobileExpanded(true);
+        }}
+        onMapClick={(lat, lng) => {
+          setDestination({
+            name: `Titik Peta (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+            lat,
+            lng,
+          });
+          setSelectedSpotId(null);
+        }}
+      />
+
+      {/* Desktop Floating Panel */}
+      <aside className="hidden md:fixed md:bottom-4 md:left-4 md:top-4 md:z-20 md:flex md:w-[410px] md:flex-col md:overflow-hidden md:rounded-2xl md:border md:bg-background/95 md:shadow-2xl md:backdrop-blur-md">
+        <header className="flex flex-col gap-3 border-b p-4">
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+                <MapPinned className="size-4" />
+              </div>
+              <div>
+                <h1 className="text-base font-bold leading-tight tracking-tight">
+                  Parkir Bandung
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  Parkir resmi, tarif zona &amp; anti-derek
+                </p>
+              </div>
+            </div>
+          </div>
+          <TripPlanner
+            destinationName={destination?.name ?? ""}
+            destinationKey={destKey}
+            originLabel={origin?.label ?? null}
+            onSelectOrigin={(loc) => {
+              setGeoError(null);
+              setOrigin({ lat: loc.lat, lng: loc.lng, label: loc.name });
+            }}
+            locating={locating}
+            geoError={geoError}
+            onLocate={handleLocate}
+            onClearOrigin={() => setOrigin(null)}
+            onSelectDestination={(loc) => {
+              setDestination({ name: loc.name, lat: loc.lat, lng: loc.lng });
+              setSelectedSpotId(null);
+            }}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setReportDialog({ open: true, spotId: null })}
+            >
+              <MapPinPlus className="size-4" />
+              Lapor Parkir
+            </Button>
+            <ReportSignDialog
+              defaultLat={destination?.lat ?? -6.9147}
+              defaultLng={destination?.lng ?? 107.6098}
+              onReportCreated={(rep) => setReports((prev) => [rep, ...prev])}
+            />
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-4">
+          <ParkingPanel
+            {...routePanelProps}
+            hasDestination={destination !== null}
+            destinationName={destination?.name ?? "Belum ada tujuan"}
+            zoneId={detectedZone?.id ?? null}
+            vehicle={vehicle}
+            onVehicleChange={setVehicle}
+            spots={displaySpots}
+            selectedSpotId={selectedSpotId}
+            onSelectSpot={setSelectedSpotId}
+            nearbyWarnings={nearbyWarnings}
+            nearbyReports={nearbyReports}
+            ratedReportIds={ratedReportIds}
+            onRateReport={handleRateReport}
+            showZones={showZones}
+            onToggleZones={() => setShowZones((prev) => !prev)}
+          />
+        </div>
+      </aside>
+
+      {/* Mobile Top Search Bar */}
+      <div className="absolute left-3 right-3 top-3 z-20 flex flex-col gap-2 md:hidden">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md">
+          <div className="flex items-center gap-2 pl-1.5">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <MapPinned className="size-3.5" />
+            </div>
+            <span className="text-sm font-bold tracking-tight">
+              Parkir Bandung
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setReportDialog({ open: true, spotId: null })}
+            >
+              <MapPinPlus className="size-4" />
+              Lapor Parkir
+            </Button>
+            <ReportSignDialog
+              defaultLat={destination?.lat ?? -6.9147}
+              defaultLng={destination?.lng ?? 107.6098}
+              onReportCreated={(rep) => setReports((prev) => [rep, ...prev])}
+            />
+          </div>
+        </div>
+        <div className="rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md">
+          <TripPlanner
+            destinationName={destination?.name ?? ""}
+            destinationKey={destKey}
+            originLabel={origin?.label ?? null}
+            onSelectOrigin={(loc) => {
+              setGeoError(null);
+              setOrigin({ lat: loc.lat, lng: loc.lng, label: loc.name });
+            }}
+            locating={locating}
+            geoError={geoError}
+            onLocate={handleLocate}
+            onClearOrigin={() => setOrigin(null)}
+            onSelectDestination={(loc) => {
+              setDestination({ name: loc.name, lat: loc.lat, lng: loc.lng });
+              setSelectedSpotId(null);
+              setMobileExpanded(true);
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Mobile Bottom Sheet */}
+      <section
+        className={`absolute bottom-0 left-0 right-0 z-20 flex flex-col rounded-t-2xl border-t bg-background/98 shadow-2xl backdrop-blur-md transition-all md:hidden ${
+          mobileExpanded ? "max-h-[55dvh]" : "max-h-16"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setMobileExpanded((prev) => !prev)}
+          aria-expanded={mobileExpanded}
+          aria-label="Tampilkan atau sembunyikan daftar parkir"
+          className="flex w-full cursor-pointer flex-col items-center gap-1.5 border-b px-4 pb-2.5 pt-2 text-left"
+        >
+          <span
+            aria-hidden
+            className="h-1 w-9 rounded-full bg-muted-foreground/30"
+          />
+          <span className="flex w-full items-center justify-between gap-2">
+            <span className="truncate text-xs font-semibold">{sheetTitle}</span>
+            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              {mobileExpanded ? "Sembunyikan" : "Lihat daftar"}
+              {mobileExpanded ? (
+                <ChevronDown className="size-4" />
+              ) : (
+                <ChevronUp className="size-4" />
+              )}
+            </span>
+          </span>
+        </button>
+        {mobileExpanded && (
+          <div className="flex-1 overflow-y-auto p-3.5">
+            <ParkingPanel
+              {...routePanelProps}
+              hasDestination={destination !== null}
+              destinationName={destination?.name ?? "Belum ada tujuan"}
+              zoneId={detectedZone?.id ?? null}
+              vehicle={vehicle}
+              onVehicleChange={setVehicle}
+              spots={displaySpots}
+              selectedSpotId={selectedSpotId}
+              onSelectSpot={setSelectedSpotId}
+              nearbyWarnings={nearbyWarnings}
+              nearbyReports={nearbyReports}
+              ratedReportIds={ratedReportIds}
+              onRateReport={handleRateReport}
+              showZones={showZones}
+              onToggleZones={() => setShowZones((prev) => !prev)}
+            />
+          </div>
+        )}
+      </section>
+      <ReportParkingDialog
+        open={reportDialog.open}
+        onOpenChange={(open) => setReportDialog((prev) => ({ ...prev, open }))}
+        spot={reportSpot}
+        defaultLat={destination?.lat ?? -6.9147}
+        defaultLng={destination?.lng ?? 107.6098}
+      />
+    </div>
+  );
+}
