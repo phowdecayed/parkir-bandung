@@ -11,33 +11,28 @@ import {
   validateReportMetadata,
 } from "@/lib/upload-validation";
 
-export async function GET() {
-  const supabase = getSupabaseServerClient();
-  if (!supabase) {
-    return NextResponse.json({
-      source: "seed",
-      reports: INITIAL_COMMUNITY_REPORTS,
-    });
-  }
+const REPORT_COLUMNS =
+  "id, sign_type, vehicle_scope, lat, lng, street_name, notes, photo_url, status, confirmations_count, removals_count, created_at, heading_deg, extent_m";
 
-  const { data, error } = await supabase
-    .from("sign_reports")
-    .select(
-      "id, sign_type, vehicle_scope, lat, lng, street_name, notes, photo_url, status, confirmations_count, removals_count, created_at",
-    )
-    .neq("status", "removed")
-    .order("confirmations_count", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(100);
+interface ReportRow {
+  id: string;
+  sign_type: SignReportRecord["signType"];
+  vehicle_scope: SignReportRecord["vehicleScope"] | null;
+  lat: number;
+  lng: number;
+  street_name: string | null;
+  notes: string | null;
+  photo_url: string;
+  status: SignReportRecord["status"];
+  confirmations_count: number;
+  removals_count: number | null;
+  created_at: string;
+  heading_deg: number | null;
+  extent_m: number | null;
+}
 
-  if (error) {
-    return NextResponse.json({
-      source: "seed_fallback",
-      reports: INITIAL_COMMUNITY_REPORTS,
-    });
-  }
-
-  const reports: SignReportRecord[] = (data ?? []).map((row) => ({
+function rowToSignReport(row: ReportRow): SignReportRecord {
+  return {
     id: row.id,
     signType: row.sign_type,
     vehicleScope: row.vehicle_scope ?? "semua",
@@ -50,7 +45,38 @@ export async function GET() {
     confirmationsCount: row.confirmations_count,
     removalsCount: row.removals_count ?? 0,
     createdAt: row.created_at,
-  }));
+    headingDeg: row.heading_deg,
+    extentM: row.extent_m,
+  };
+}
+
+export async function GET() {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json({
+      source: "seed",
+      reports: INITIAL_COMMUNITY_REPORTS,
+    });
+  }
+
+  const { data, error } = await supabase
+    .from("sign_reports")
+    .select(REPORT_COLUMNS)
+    .neq("status", "removed")
+    .order("confirmations_count", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    return NextResponse.json({
+      source: "seed_fallback",
+      reports: INITIAL_COMMUNITY_REPORTS,
+    });
+  }
+
+  const reports: SignReportRecord[] = ((data ?? []) as ReportRow[]).map(
+    rowToSignReport,
+  );
 
   return NextResponse.json({ source: "supabase", reports });
 }
@@ -71,6 +97,8 @@ export async function POST(request: Request) {
     const lng = Number(formData.get("lng"));
     const streetName = String(formData.get("streetName") ?? "");
     const notes = String(formData.get("notes") ?? "");
+    const headingDeg = formData.get("headingDeg");
+    const extentM = formData.get("extentM");
 
     const metaCheck = validateReportMetadata({
       signType,
@@ -79,6 +107,8 @@ export async function POST(request: Request) {
       lng,
       streetName,
       notes,
+      headingDeg,
+      extentM,
     });
     if (!metaCheck.ok) {
       return NextResponse.json({ error: metaCheck.message }, { status: 400 });
@@ -116,6 +146,8 @@ export async function POST(request: Request) {
         confirmationsCount: 1,
         removalsCount: 0,
         createdAt: new Date().toISOString(),
+        headingDeg: metaCheck.headingDeg,
+        extentM: metaCheck.extentM,
       };
       return NextResponse.json(
         {
@@ -163,10 +195,10 @@ export async function POST(request: Request) {
         status: "pending",
         confirmations_count: 1,
         removals_count: 0,
+        heading_deg: metaCheck.headingDeg,
+        extent_m: metaCheck.extentM,
       })
-      .select(
-        "id, sign_type, vehicle_scope, lat, lng, street_name, notes, photo_url, status, confirmations_count, removals_count, created_at",
-      )
+      .select(REPORT_COLUMNS)
       .single();
 
     if (insertError || !inserted) {
@@ -179,20 +211,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         source: "supabase",
-        report: {
-          id: inserted.id,
-          signType: inserted.sign_type,
-          vehicleScope: inserted.vehicle_scope ?? "semua",
-          lat: inserted.lat,
-          lng: inserted.lng,
-          streetName: inserted.street_name ?? "",
-          notes: inserted.notes ?? "",
-          photoUrl: inserted.photo_url,
-          status: inserted.status,
-          confirmationsCount: inserted.confirmations_count,
-          removalsCount: inserted.removals_count ?? 0,
-          createdAt: inserted.created_at,
-        } satisfies SignReportRecord,
+        report: rowToSignReport(inserted as ReportRow),
       },
       { status: 201 },
     );

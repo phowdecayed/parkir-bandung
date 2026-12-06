@@ -10,10 +10,29 @@ const nunito = Nunito({
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
+const SITE_URL = "https://parkir-bandung.vercel.app";
+const TITLE = "Parkir Bandung: peta parkir, tarif zona, dan rambu";
+const DESCRIPTION =
+  "Cari tempat parkir terdekat di Kota Bandung, cek tarif zona (Perda 2/2025 dan Perwal 50/2026), dan lihat laporan rambu larangan dari warga.";
+
 export const metadata: Metadata = {
-  title: "Parkir Bandung — Peta Parkir Resmi, Tarif Zona & Rambu Larangan",
-  description:
-    "Temukan parkir resmi terdekat di Kota Bandung sesuai Perwal No. 50 Tahun 2026 & Perda No. 2 Tahun 2025, cek zona parkir, dan hindari area larangan derek.",
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
+  applicationName: "Parkir Bandung",
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: "/",
+    siteName: "Parkir Bandung",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

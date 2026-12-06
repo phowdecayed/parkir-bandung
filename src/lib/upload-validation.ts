@@ -1,5 +1,6 @@
 import { isWithinBandungBounds } from "./geo";
 import { cleanText } from "@/lib/text";
+import { validateSignExtent } from "@/lib/sign-extent";
 
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
 export const ALLOWED_IMAGE_MIME_TYPES = [
@@ -176,6 +177,8 @@ export interface ReportMetadataInput {
   lng: number;
   streetName?: string;
   notes?: string;
+  headingDeg?: unknown;
+  extentM?: unknown;
 }
 
 export function validateReportMetadata(input: ReportMetadataInput):
@@ -185,6 +188,8 @@ export function validateReportMetadata(input: ReportMetadataInput):
       vehicleScope: VehicleScope;
       streetName: string;
       notes: string;
+      headingDeg: number | null;
+      extentM: number | null;
     }
   | { ok: false; message: string } {
   if (!SIGN_TYPES.includes(input.signType as SignType)) {
@@ -206,6 +211,13 @@ export function validateReportMetadata(input: ReportMetadataInput):
     };
   }
 
+  const extent = validateSignExtent(
+    input.signType,
+    input.headingDeg,
+    input.extentM,
+  );
+  if (!extent.ok) return { ok: false, message: extent.message };
+
   const streetName = cleanText(input.streetName, 120);
   const notes = cleanText(input.notes, 300);
 
@@ -215,5 +227,7 @@ export function validateReportMetadata(input: ReportMetadataInput):
     vehicleScope: rawScope as VehicleScope,
     streetName,
     notes,
+    headingDeg: extent.headingDeg,
+    extentM: extent.extentM,
   };
 }

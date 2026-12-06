@@ -22,6 +22,12 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { SignReportRecord } from "@/data/bandung-seed";
 import {
+  DEFAULT_SIGN_EXTENT_M,
+  HEADING_OPTIONS,
+  MAX_SIGN_EXTENT_M,
+  MIN_SIGN_EXTENT_M,
+} from "@/lib/sign-extent";
+import {
   ALLOWED_IMAGE_MIME_TYPES,
   MAX_UPLOAD_BYTES,
 } from "@/lib/upload-validation";
@@ -60,6 +66,8 @@ export function ReportSignDialog({
   const [lng, setLng] = useState(defaultLng.toFixed(5));
   const [streetName, setStreetName] = useState("");
   const [notes, setNotes] = useState("");
+  const [heading, setHeading] = useState<string>("tidak");
+  const [extent, setExtent] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -105,6 +113,8 @@ export function ReportSignDialog({
     setFile(selected);
   }
 
+  const isParkStopSign = signType === "p_coret" || signType === "s_coret";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -123,6 +133,10 @@ export function ReportSignDialog({
       formData.append("lng", lng);
       formData.append("streetName", streetName);
       formData.append("notes", notes);
+      if (isParkStopSign && heading !== "tidak") {
+        formData.append("headingDeg", heading);
+        if (extent.trim()) formData.append("extentM", extent.trim());
+      }
       formData.append("photo", file);
 
       const res = await fetch("/api/reports", {
@@ -144,6 +158,8 @@ export function ReportSignDialog({
       setFile(null);
       setNotes("");
       setStreetName("");
+      setHeading("tidak");
+      setExtent("");
     } catch {
       setError("Terjadi kesalahan jaringan saat mengirim laporan.");
     } finally {
@@ -153,84 +169,133 @@ export function ReportSignDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-5 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Lapor Rambu / Titik Rawan Parkir</DialogTitle>
           <DialogDescription>
-            Bantu pengendara Bandung menghindari derek &amp; pungli dengan
-            laporan geo-tag.
+            Laporan geo-tag membantu pengendara menghindari derek &amp; pungli.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-3">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Jenis Laporan</span>
-            <Select
-              value={signType}
-              onValueChange={(val) => {
-                if (val) setSignType(val);
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih jenis laporan" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {SIGN_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium">Berlaku Untuk Kendaraan</span>
-            <Select
-              value={vehicleScope}
-              onValueChange={(val) => {
-                if (val) setVehicleScope(val);
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih kendaraan" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {VEHICLE_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium">
-                Koordinat Geo-Tag (Bandung)
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleUseGps}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium">Jenis Laporan</span>
+              <Select
+                value={signType}
+                onValueChange={(val) => {
+                  if (val) setSignType(val);
+                }}
               >
-                <Crosshair className="size-3.5" />
-                Ambil GPS
-              </Button>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Pilih jenis laporan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {SIGN_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium">
+                Berlaku Untuk Kendaraan
+              </span>
+              <Select
+                value={vehicleScope}
+                onValueChange={(val) => {
+                  if (val) setVehicleScope(val);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Pilih kendaraan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {VEHICLE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {isParkStopSign && (
+            <div className="grid gap-3 border bg-muted/25 p-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs font-medium">
+                  Arah kendaraan yang dilarang
+                </span>
+                <Select
+                  value={heading}
+                  onValueChange={(val) => {
+                    if (val) setHeading(val);
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Pilih arah" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="tidak">
+                        Tidak tahu (hanya titik)
+                      </SelectItem>
+                      {HEADING_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.deg} value={String(opt.deg)}>
+                          {`Kendaraan menuju ${opt.label}`}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              {heading !== "tidak" && (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="extentM" className="text-xs font-medium">
+                    Jarak papan tambahan (m)
+                  </label>
+                  <Input
+                    id="extentM"
+                    inputMode="numeric"
+                    value={extent}
+                    onChange={(e) =>
+                      setExtent(e.target.value.replace(/\D/g, "").slice(0, 3))
+                    }
+                    placeholder={`Baku ${DEFAULT_SIGN_EXTENT_M} m`}
+                    aria-describedby="extentM-hint"
+                  />
+                </div>
+              )}
+              <p
+                id="extentM-hint"
+                className="text-xs text-muted-foreground sm:col-span-2"
+              >
+                Berlaku {DEFAULT_SIGN_EXTENT_M} m searah lalu lintas atau sesuai
+                papan tambahan (PM 13/2014 Pasal 42). Isi {MIN_SIGN_EXTENT_M}
+                sampai {MAX_SIGN_EXTENT_M} m bila ada papan.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium">
+              Koordinat Geo-Tag (Bandung)
+            </span>
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
               <Input
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
@@ -243,20 +308,43 @@ export function ReportSignDialog({
                 placeholder="Longitude"
                 aria-label="Longitude"
               />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleUseGps}
+                aria-label="Ambil koordinat dari GPS"
+              >
+                <Crosshair className="size-3.5" />
+                GPS
+              </Button>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="streetName" className="text-xs font-medium">
-              Nama Jalan / Patokan
-            </label>
-            <Input
-              id="streetName"
-              value={streetName}
-              onChange={(e) => setStreetName(e.target.value)}
-              placeholder="Contoh: Jl. Braga depan Gedung Merdeka"
-              maxLength={120}
-            />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="streetName" className="text-xs font-medium">
+                Nama Jalan / Patokan
+              </label>
+              <Input
+                id="streetName"
+                value={streetName}
+                onChange={(e) => setStreetName(e.target.value)}
+                placeholder="Contoh: Jl. Braga depan Gedung Merdeka"
+                maxLength={120}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="notes" className="text-xs font-medium">
+                Catatan Tambahan (Opsional)
+              </label>
+              <Input
+                id="notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Mis. sering ada patroli derek Sabtu-Minggu"
+                maxLength={300}
+              />
+            </div>
           </div>
 
           <div className="flex flex-col gap-1">
@@ -284,20 +372,11 @@ export function ReportSignDialog({
             />
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="notes" className="text-xs font-medium">
-              Catatan Tambahan (Opsional)
-            </label>
-            <Input
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Mis. sering ada patroli derek Sabtu-Minggu"
-              maxLength={300}
-            />
-          </div>
-
-          <Button type="submit" disabled={submitting} className="mt-1 w-full">
+          <Button
+            type="submit"
+            disabled={submitting}
+            className="sticky bottom-0 mt-1 w-full"
+          >
             {submitting ? (
               <>
                 <Loader2 className="size-4 animate-spin" />

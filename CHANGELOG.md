@@ -12,6 +12,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Tombol X di kolom pencarian dan tombol "Reset asal dan tujuan" untuk mengosongkan perjalanan.
 - Koridor larangan: tidak ada sumber resmi Kota Bandung untuk keempatnya. Koridor Dago/Juanda dihapus; Asia Afrika, Braga, dan Pasupati tetap digambar tetapi teksnya diganti menjadi "sering ditertibkan / belum diverifikasi" dan tidak lagi mengklaim rambu atau dasar hukum tertentu.
 - Dua laporan rambu contoh dan 13 titik parkir contoh dihapus dari kode dan dari database (migrasi 007).
+- Formulir lapor dibuat lebih ringkas: dua kolom, koordinat dan tombol GPS satu baris, tombol kirim tetap terlihat.
 - Footer ajakan berkontribusi di dasar panel (desktop) dan di akhir lembar bawah (mobile), dengan tautan ke repositori GitHub.
 - 13 titik parkir contoh (seed manual, bukan data OpenData Bandung) dihapus. Sumber yang tampil kini dua: "Laporan Wargi" dan "OpenStreetMap", di kartu panel dan popup peta.
 - Dua tombol lapor diganti satu tombol "Lapor" di peta (kanan atas di desktop, bilah atas di mobile) yang membuka dialog pemilih berisi penjelasan tiap jenis laporan.
@@ -21,9 +22,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Placeholder kolom pencarian dipersingkat agar tidak terpotong di layar sempit.
 
 ### Ditambahkan
+
+- Laporan rambu P coret dan S coret bisa memuat arah kendaraan dan jarak papan tambahan. Peta menggambar garis jangkauan (baku 30 m menurut PM 13/2014 Pasal 42, atau sesuai papan tambahan). Migrasi `008_sign_report_extent.sql`. Catatan pengembangan lanjutan ada di `docs/rambu-larangan-parkir.md`.
+- Metadata OpenGraph dan Twitter dengan gambar pratinjau tautan baru.
 - `/api/parking-reports` menyimpan ke Supabase (GET, POST, PATCH) bila service role terpasang, dengan pembatas laju per IP; tanpa itu tetap berjalan di mode lokal.
 
 ### Keamanan
+
 - Perbaikan XSS tersimpan: popup laporan rambu dirakit dengan node DOM dan `textContent`, bukan `setHTML` dengan teks warga.
 - Teks laporan dibersihkan di server (karakter kontrol dan pemisah Unicode dibuang); pembatas laju per IP juga berlaku di `/api/reports`.
 - Migrasi `005_rls_public_read_only.sql`: RLS aktif di semua tabel, anon dan authenticated hanya bisa membaca.
@@ -31,6 +36,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 - Celah tabel PostGIS `spatial_ref_sys` yang bisa ditulis `anon` ditutup dengan memindahkan produksi ke proyek Supabase baru: PostGIS dipasang di schema `extensions` (migrasi 001), fungsi memakai `search_path = public, extensions`, dan seed 003 menyetel `search_path` yang sama. Proyek lama sudah dijeda dan tidak dipakai lagi.
 
 ### Aksesibilitas
+
 - Peta punya region berlabel dan ringkasan teks untuk pembaca layar; tautan "Lewati ke panel perjalanan" untuk pengguna keyboard.
 - Area klik saklar zona diperbesar menjadi 45x30 px (WCAG 2.2 target minimal 24 px).
 - Dialog laporan mengembalikan fokus ke tombol "Lapor" saat ditutup.
@@ -40,6 +46,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 Rilis publik pertama.
 
 ### Ditambahkan
+
 - MVP dasar: peta MapLibre, tiga zona parkir, rekomendasi parkir terdekat, laporan rambu dengan foto geo-tag dan validasi berkas.
 - Pelaporan komunitas untuk tempat parkir baru dan tarif tidak sesuai, dengan cek zona otomatis dan vonis tarif terhadap acuan Perda 2/2025 dan Perwal 50/2026.
 - Feed komunitas dengan voting "Akurat" atau "Hoaks"; tempat baru muncul sebagai titik parkir berlabel laporan warga.
@@ -51,6 +58,7 @@ Rilis publik pertama.
 - Skala peta grafis di kiri bawah; legenda vertikal.
 
 ### Diubah
+
 - Posisi awal peta netral (tanpa tujuan atau pin bawaan), tampil seluruh kota.
 - Label antarmuka memakai huruf biasa, bukan kapital berjarak; judul bagian lebih tegas dengan pemisah.
 - Batas kolom isian dan tombol outline dipertegas (kontras komponen minimal 3:1); tombol "Cari" menjadi outline agar hanya pilihan aktif yang berwarna penuh; tombol laporan dipindah di bawah perencana perjalanan.
@@ -58,6 +66,7 @@ Rilis publik pertama.
 - Warna `destructive` digelapkan agar teks tombol "Lapor Rambu" memenuhi kontras 4,5:1.
 
 ### Diperbaiki
+
 - Teks skala peta melewati kartu; legenda tumpang tindih dengan atribusi.
 - Garis koridor larangan melenceng dari basemap; rambu S coret salah bentuk.
 - Zona menembus batas kota (mis. Cimahi).

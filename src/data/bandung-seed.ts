@@ -31,6 +31,10 @@ export interface SignReportRecord {
   confirmationsCount: number;
   removalsCount: number;
   createdAt: string;
+  /** Arah lalu lintas yang terkena larangan (derajat kompas); null bila tidak diisi. */
+  headingDeg?: number | null;
+  /** Jarak berlaku dari papan tambahan (m); null berarti baku 30 m. */
+  extentM?: number | null;
 }
 
 /**

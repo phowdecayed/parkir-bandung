@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_SIGN_EXTENT_M, signExtentLine } from "@/lib/sign-extent";
 import {
   PLACE_KIND_SHORT,
   spotPlaceKind,
@@ -406,6 +407,30 @@ export function ParkingMap({
         },
       });
 
+      // Jangkauan larangan rambu P/S coret dari laporan warga (30 m atau sesuai papan tambahan).
+      map.addSource("sign-extents", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: "sign-extents-casing",
+        type: "line",
+        source: "sign-extents",
+        layout: { "line-cap": "butt" },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": 8,
+          "line-opacity": 0.9,
+        },
+      });
+      map.addLayer({
+        id: "sign-extents-line",
+        type: "line",
+        source: "sign-extents",
+        layout: { "line-cap": "butt" },
+        paint: { "line-color": "#b91c1c", "line-width": 4.5 },
+      });
+
       map.addSource("active-route", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -775,6 +800,12 @@ export function ParkingMap({
         note.textContent = rep.notes;
         box.appendChild(note);
       }
+      if (signExtentLine(rep)) {
+        const reach = document.createElement("div");
+        reach.style.cssText = "margin-top:4px;color:#475569;";
+        reach.textContent = `Larangan berlaku ${rep.extentM ?? DEFAULT_SIGN_EXTENT_M} m searah lalu lintas${rep.extentM ? " (papan tambahan)" : ""}.`;
+        box.appendChild(reach);
+      }
       const score = document.createElement("div");
       score.style.cssText = "margin-top:6px;font-size:11px;color:#0f766e;";
       score.textContent = `Skor: ${rep.confirmationsCount} akurat / ${rep.removalsCount} hoax`;
@@ -788,6 +819,28 @@ export function ParkingMap({
       markersRef.current.push(marker);
     }
   }, [spots, reports, selectedSpotId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const source = map.getSource("sign-extents") as
+      maplibregl.GeoJSONSource | undefined;
+    if (!source) return;
+    source.setData({
+      type: "FeatureCollection",
+      features: reports.flatMap((rep) => {
+        const line = signExtentLine(rep);
+        if (!line) return [];
+        return [
+          {
+            type: "Feature" as const,
+            properties: { id: rep.id },
+            geometry: { type: "LineString" as const, coordinates: line },
+          },
+        ];
+      }),
+    });
+  }, [reports, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -901,6 +954,10 @@ export function ParkingMap({
                   <span className="inline-block h-0 w-4 border-t-[3px] border-dashed border-red-600" />
                 }
                 label="Sering ditertibkan (belum diverifikasi)"
+              />
+              <LegendItem
+                swatch={<span className="inline-block h-1 w-4 bg-red-700" />}
+                label="Jangkauan larangan rambu (laporan warga)"
               />
             </LegendGroup>
             {showZones && (
