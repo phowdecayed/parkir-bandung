@@ -92,6 +92,13 @@ function bboxFor(scope: SearchScope): [number, number, number, number] {
     : [JABAR.minLng, JABAR.minLat, JABAR.maxLng, JABAR.maxLat];
 }
 
+const REQUEST_TIMEOUT_MS = 6000;
+
+/** Gabungkan sinyal batal dari pengguna dengan batas waktu agar pencarian tidak menggantung. */
+function withTimeout(signal: AbortSignal): AbortSignal {
+  return AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
+}
+
 /** Saran langsung memakai Photon (berbasis OSM, dibuat untuk autocomplete). */
 async function fetchPhoton(
   q: string,
@@ -99,12 +106,13 @@ async function fetchPhoton(
   signal: AbortSignal,
 ): Promise<SearchResult[]> {
   const params = new URLSearchParams({
-    q: scope === "bandung" ? `${q} Bandung` : q,
+    // bbox sudah membatasi ke Bandung; akhiran "Bandung" malah membuat kecocokan terlalu ketat.
+    q,
     limit: "6",
     bbox: bboxFor(scope).join(","),
   });
   const res = await fetch(`https://photon.komoot.io/api/?${params}`, {
-    signal,
+    signal: withTimeout(signal),
   });
   if (!res.ok) throw new Error(`photon ${res.status}`);
   const data = (await res.json()) as {
@@ -148,7 +156,7 @@ async function fetchNominatim(
   });
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?${params}`,
-    { headers: { Accept: "application/json" }, signal },
+    { headers: { Accept: "application/json" }, signal: withTimeout(signal) },
   );
   if (!res.ok) throw new Error(`nominatim ${res.status}`);
   const data = (await res.json()) as Array<{

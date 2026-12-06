@@ -465,4 +465,53 @@ export const POPULAR_LANDMARKS: BandungLandmark[] = [
     lat: -6.9551,
     lng: 107.6975,
   },
+  // Koordinat dari OpenStreetMap; zona dihitung dari data zona aplikasi.
+  {
+    name: "Bandara Husein Sastranegara",
+    area: "Pusat Kota",
+    lat: -6.899517,
+    lng: 107.576048,
+  },
+  {
+    name: "Stasiun Bandung",
+    area: "Pusat Kota",
+    lat: -6.914258,
+    lng: 107.602124,
+  },
+  {
+    name: "Stasiun Kiaracondong",
+    area: "Penyangga",
+    lat: -6.924079,
+    lng: 107.645059,
+  },
+  {
+    name: "Terminal Leuwipanjang",
+    area: "Penyangga",
+    lat: -6.94599,
+    lng: 107.593203,
+  },
+  {
+    name: "Terminal Cicaheum",
+    area: "Penyangga",
+    lat: -6.902307,
+    lng: 107.656605,
+  },
+  {
+    name: "RSUP Dr. Hasan Sadikin (RSHS)",
+    area: "Penyangga",
+    lat: -6.897984,
+    lng: 107.598376,
+  },
+  {
+    name: "Bandung Indah Plaza (BIP)",
+    area: "Penyangga",
+    lat: -6.908338,
+    lng: 107.611255,
+  },
+  {
+    name: "Institut Teknologi Bandung (ITB)",
+    area: "Penyangga",
+    lat: -6.890449,
+    lng: 107.610314,
+  },
 ];
