@@ -1,5 +1,6 @@
 -- Auto-generated from local src/data/* (latest Bandung zones, spots, OSM parking, corridors, and seed reports)
 BEGIN;
+SET LOCAL search_path = public, extensions;
 
 -- 1. Upsert 3 Bandung Parking Zones
 INSERT INTO public.parking_zones (id, name, description, motor_rate_per_hour, mobil_rate_per_hour, legal_basis, geom) VALUES ('pusat', 'Zona Pusat Kota', 'Kawasan inti perdagangan & protokol (Alun-Alun, Braga, Asia Afrika, Pajajaran, Peta, Karapitan, Gardujati).', 3000, 5000, 'Perda Kota Bandung No. 2 Tahun 2025', ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON('{"type":"Polygon","coordinates":[[[107.579,-6.901],[107.614,-6.898],[107.641,-6.903],[107.638,-6.929],[107.613,-6.935],[107.588,-6.934],[107.575,-6.921],[107.579,-6.901]]]}'), 4326))) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, motor_rate_per_hour = EXCLUDED.motor_rate_per_hour, mobil_rate_per_hour = EXCLUDED.mobil_rate_per_hour, legal_basis = EXCLUDED.legal_basis, geom = EXCLUDED.geom;

@@ -1,7 +1,11 @@
 -- Parkir Bandung MVP Schema (PostgreSQL + PostGIS + Storage)
 -- Grounded in Perda Kota Bandung No. 2/2025, Perwal No. 50/2026, and Perda No. 12/2024.
 
-CREATE EXTENSION IF NOT EXISTS postgis;
+-- PostGIS di schema "extensions", bukan "public": tabel spatial_ref_sys tidak ikut terekspos
+-- lewat PostgREST sehingga tidak bisa ditulis anon.
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions;
+SET search_path = public, extensions;
 
 -- 1. Parking Zones (Pusat Kota, Penyangga, Pinggiran)
 CREATE TABLE IF NOT EXISTS public.parking_zones (
@@ -104,7 +108,7 @@ RETURNS TABLE (
   notes TEXT,
   distance_meters DOUBLE PRECISION
 )
-LANGUAGE sql STABLE AS $$
+LANGUAGE sql STABLE SET search_path = public, extensions AS $$
   SELECT
     p.id, p.name, p.category, p.zone_id, p.address,
     p.lat, p.lng, p.motor_rate_min, p.motor_rate_max,
@@ -129,7 +133,7 @@ RETURNS TABLE (
   mobil_rate_per_hour INTEGER,
   legal_basis TEXT
 )
-LANGUAGE sql STABLE AS $$
+LANGUAGE sql STABLE SET search_path = public, extensions AS $$
   SELECT z.id, z.name, z.motor_rate_per_hour, z.mobil_rate_per_hour, z.legal_basis
   FROM public.parking_zones z
   WHERE ST_Contains(z.geom, ST_SetSRID(ST_MakePoint(target_lng, target_lat), 4326))

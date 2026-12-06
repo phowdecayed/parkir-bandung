@@ -40,6 +40,7 @@ async function main() {
     const lines = [
       "-- Auto-generated from local src/data/* (latest Bandung zones, spots, OSM parking, corridors, and seed reports)",
       "BEGIN;",
+      "SET LOCAL search_path = public, extensions;",
       "",
       "-- 1. Upsert 3 Bandung Parking Zones",
     ];
