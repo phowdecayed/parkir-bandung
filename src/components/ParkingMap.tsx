@@ -42,6 +42,7 @@ export interface ActiveMapRoute {
 }
 
 interface ParkingMapProps {
+  desktopPanelExpanded: boolean;
   /** Tinggi lembar bawah di mobile; skala peta naik di atasnya. */
   sheetExpanded?: boolean;
   spots: ParkingSpotWithDistance[];
@@ -158,6 +159,7 @@ export function ParkingMap({
   showZones,
   onSelectSpot,
   onMapClick,
+  desktopPanelExpanded,
   sheetExpanded = true,
 }: ParkingMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -169,11 +171,13 @@ export function ParkingMap({
   const showZonesRef = useRef(showZones);
   const onSelectSpotRef = useRef(onSelectSpot);
   const onPickNearbyRef = useRef(onPickNearby);
+  const desktopPanelExpandedRef = useRef(desktopPanelExpanded);
   useEffect(() => {
     onMapClickRef.current = onMapClick;
     showZonesRef.current = showZones;
     onSelectSpotRef.current = onSelectSpot;
     onPickNearbyRef.current = onPickNearby;
+    desktopPanelExpandedRef.current = desktopPanelExpanded;
   });
   const [mapReady, setMapReady] = useState(false);
   // Legenda tertutup bawaan; pengguna membukanya bila perlu.
@@ -617,7 +621,12 @@ export function ParkingMap({
       const isDesktop = window.innerWidth >= 768;
       map.fitBounds(bounds, {
         padding: isDesktop
-          ? { top: 90, bottom: 90, left: 450, right: 80 }
+          ? {
+              top: 90,
+              bottom: 90,
+              left: desktopPanelExpandedRef.current ? 450 : 80,
+              right: 80,
+            }
           : {
               top: 200,
               bottom: Math.round(window.innerHeight * 0.55) + 16,
@@ -712,7 +721,12 @@ export function ParkingMap({
       center: [destination.lng, destination.lat],
       zoom: 14.8,
       padding: isDesktop
-        ? { left: 430, right: 60, top: 60, bottom: 60 }
+        ? {
+            left: desktopPanelExpandedRef.current ? 430 : 60,
+            right: 60,
+            top: 60,
+            bottom: 60,
+          }
         : {
             left: 20,
             right: 20,
@@ -999,6 +1013,7 @@ export function ParkingMap({
       <MapScale
         map={mapInstance}
         ready={mapReady}
+        desktopPanelExpanded={desktopPanelExpanded}
         sheetExpanded={sheetExpanded}
       />
     </div>
@@ -1054,10 +1069,12 @@ function formatDistance(m: number): string {
 function MapScale({
   map,
   ready,
+  desktopPanelExpanded,
   sheetExpanded,
 }: {
   map: maplibregl.Map | null;
   ready: boolean;
+  desktopPanelExpanded: boolean;
   sheetExpanded: boolean;
 }) {
   const [scale, setScale] = useState<{ meters: number; px: number } | null>(
@@ -1093,8 +1110,10 @@ function MapScale({
     <div
       role="img"
       aria-label={`Skala peta: ${formatDistance(scale.meters)}`}
-      className={`pointer-events-none absolute left-3 z-10 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md md:bottom-3 md:left-[434px] ${
+      className={`pointer-events-none absolute left-3 z-10 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md md:bottom-3 ${
         sheetExpanded ? "bottom-[calc(55dvh+0.75rem)]" : "bottom-[5rem]"
+      } ${
+        desktopPanelExpanded ? "md:left-[434px]" : ""
       }`}
     >
       <div className="flex items-center gap-2 whitespace-nowrap text-foreground">

@@ -3,7 +3,12 @@
 import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import { ParkingMap, type ActiveMapRoute } from "@/components/ParkingMap";
 import { ParkingPanel } from "@/components/ParkingPanel";
 import { TripPlanner } from "@/components/TripPlanner";
@@ -119,6 +124,7 @@ export default function HomePage() {
     bySpot: EMPTY_METRICS,
   });
   const [showZones, setShowZones] = useState(false);
+  const [desktopPanelExpanded, setDesktopPanelExpanded] = useState(true);
   const [mobileExpanded, setMobileExpanded] = useState(true);
   const [reports, setReports] = useState<SignReportRecord[]>(
     INITIAL_COMMUNITY_REPORTS,
@@ -539,6 +545,7 @@ export default function HomePage() {
       </a>
       {/* Full-bleed Map Viewport */}
       <ParkingMap
+        desktopPanelExpanded={desktopPanelExpanded}
         sheetExpanded={mobileExpanded}
         spots={displaySpots}
         restrictedCorridors={BANDUNG_RESTRICTED_CORRIDORS}
@@ -573,66 +580,90 @@ export default function HomePage() {
       </div>
 
       {/* Desktop Floating Panel */}
-      <aside
+      <details
         id="panel-utama"
         tabIndex={-1}
-        className="hidden md:fixed md:bottom-4 md:left-4 md:top-4 md:z-20 md:flex md:w-[410px] md:flex-col md:overflow-hidden md:rounded-2xl md:border md:bg-background/95 md:shadow-2xl md:backdrop-blur-md"
+        open={desktopPanelExpanded}
+        onToggle={(event) => setDesktopPanelExpanded(event.currentTarget.open)}
+        className="group/panel fixed left-4 top-4 z-20 hidden open:bottom-4 open:w-[410px] md:block"
       >
-        <header className="flex flex-col gap-3 border-b p-4">
-          <div className="flex flex-col gap-1">
-            <h1>
-              <Image
-                src="/brand/parkir-bandung-horizontal.png"
-                alt="Parkir Bandung"
-                width={321}
-                height={105}
-                className="h-auto w-44"
-                unoptimized
-              />
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              Peta parkir, tarif zona &amp; anti-derek
-            </p>
-          </div>
-          <TripPlanner
-            destinationName={destination?.name ?? ""}
-            destinationKey={destKey}
-            originLabel={origin?.label ?? null}
-            onSelectOrigin={(loc) => {
-              setGeoError(null);
-              setOrigin({ lat: loc.lat, lng: loc.lng, label: loc.name });
-            }}
-            locating={locating}
-            geoError={geoError}
-            onLocate={handleLocate}
-            onClearOrigin={() => setOrigin(null)}
-            onClearDestination={handleClearDestination}
-            onReset={handleReset}
-            onSelectDestination={handleSelectDestination}
+        <summary
+          className="relative z-10 flex h-11 cursor-pointer list-none items-center gap-2 rounded-xl border bg-background px-3 text-sm font-semibold shadow-md hover:bg-muted group-open/panel:absolute group-open/panel:right-3 group-open/panel:top-3 group-open/panel:size-9 group-open/panel:justify-center group-open/panel:border-transparent group-open/panel:bg-transparent group-open/panel:p-0 group-open/panel:text-muted-foreground group-open/panel:shadow-none group-open/panel:hover:bg-muted [&::-webkit-details-marker]:hidden"
+          title={
+            desktopPanelExpanded
+              ? "Sembunyikan panel perjalanan"
+              : "Tampilkan panel perjalanan"
+          }
+        >
+          <PanelLeftOpen
+            aria-hidden="true"
+            className="size-4 group-open/panel:hidden"
           />
-        </header>
+          <PanelLeftClose
+            aria-hidden="true"
+            className="hidden size-4 group-open/panel:block"
+          />
+          <span className="group-open/panel:sr-only">
+            {desktopPanelExpanded ? "Sembunyikan panel perjalanan" : "Panel perjalanan"}
+          </span>
+        </summary>
+        <aside className="absolute inset-0 flex flex-col overflow-hidden rounded-2xl border bg-background/95 shadow-2xl backdrop-blur-md">
+          <header className="flex flex-col gap-3 border-b p-4">
+            <div className="flex flex-col gap-1">
+              <h1>
+                <Image
+                  src="/brand/parkir-bandung-horizontal.png"
+                  alt="Parkir Bandung"
+                  width={321}
+                  height={105}
+                  className="h-auto w-44"
+                  unoptimized
+                />
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Peta parkir, tarif zona &amp; anti-derek
+              </p>
+            </div>
+            <TripPlanner
+              destinationName={destination?.name ?? ""}
+              destinationKey={destKey}
+              originLabel={origin?.label ?? null}
+              onSelectOrigin={(loc) => {
+                setGeoError(null);
+                setOrigin({ lat: loc.lat, lng: loc.lng, label: loc.name });
+              }}
+              locating={locating}
+              geoError={geoError}
+              onLocate={handleLocate}
+              onClearOrigin={() => setOrigin(null)}
+              onClearDestination={handleClearDestination}
+              onReset={handleReset}
+              onSelectDestination={handleSelectDestination}
+            />
+          </header>
 
-        <div className="flex-1 overflow-y-auto p-4">
-          <ParkingPanel
-            {...routePanelProps}
-            hasDestination={destination !== null}
-            destinationName={destination?.name ?? "Belum ada tujuan"}
-            zoneId={detectedZone?.id ?? null}
-            vehicle={vehicle}
-            onVehicleChange={setVehicle}
-            spots={displaySpots}
-            selectedSpotId={selectedSpotId}
-            onSelectSpot={setPreferredSpotId}
-            nearbyWarnings={nearbyWarnings}
-            nearbyReports={nearbyReports}
-            ratedReportIds={ratedReportIds}
-            onRateReport={handleRateReport}
-            showZones={showZones}
-            onToggleZones={() => setShowZones((prev) => !prev)}
-          />
-        </div>
-        <ContributeFooter className="border-t" />
-      </aside>
+          <div className="flex-1 overflow-y-auto p-4">
+            <ParkingPanel
+              {...routePanelProps}
+              hasDestination={destination !== null}
+              destinationName={destination?.name ?? "Belum ada tujuan"}
+              zoneId={detectedZone?.id ?? null}
+              vehicle={vehicle}
+              onVehicleChange={setVehicle}
+              spots={displaySpots}
+              selectedSpotId={selectedSpotId}
+              onSelectSpot={setPreferredSpotId}
+              nearbyWarnings={nearbyWarnings}
+              nearbyReports={nearbyReports}
+              ratedReportIds={ratedReportIds}
+              onRateReport={handleRateReport}
+              showZones={showZones}
+              onToggleZones={() => setShowZones((prev) => !prev)}
+            />
+          </div>
+          <ContributeFooter className="border-t" />
+        </aside>
+      </details>
 
       {/* Mobile Top Search Bar */}
       <div className="absolute left-3 right-3 top-3 z-30 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md md:hidden">
