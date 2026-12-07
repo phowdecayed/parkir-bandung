@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, X } from "lucide-react";
+import { MapPin, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchBar } from "@/components/SearchBar";
 
@@ -39,69 +39,85 @@ export function TripPlanner({
   onSelectDestination,
 }: TripPlannerProps) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-start gap-2">
-        <span className="mt-2.5 flex w-14 shrink-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-          <span className="size-2.5 rounded-full bg-blue-600 ring-2 ring-background" />
-          Dari
-        </span>
-        {originLabel ? (
-          <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 border bg-background pl-3 pr-1 text-sm">
-            <span className="truncate font-medium">{originLabel}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={onClearOrigin}
-              aria-label="Hapus lokasi asal"
-            >
-              <X className="size-3.5" />
-            </Button>
-          </div>
-        ) : (
-          <div className="min-w-0 flex-1">
+    <div className="flex flex-col">
+      <div className="relative rounded-xl border bg-card">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-7 left-[19px] top-7 border-l border-dashed border-input"
+        />
+        <div className="relative grid grid-cols-[2.375rem_minmax(0,1fr)] items-center">
+          <span
+            aria-hidden="true"
+            className="z-10 mx-auto flex size-5 items-center justify-center rounded-full bg-card"
+          >
+            <span className="flex size-3.5 items-center justify-center rounded-full border-2 border-primary">
+              <span className="size-1.5 rounded-full bg-primary" />
+            </span>
+          </span>
+          {originLabel ? (
+            <div className="flex min-h-14 min-w-0 items-center gap-1.5 pr-1.5">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold leading-4">Dari</div>
+                <p
+                  className="truncate pt-0.5 text-base font-medium md:text-sm"
+                  title={originLabel}
+                >
+                  {originLabel}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onClearOrigin}
+                aria-label="Hapus lokasi asal"
+                className="min-h-11 min-w-9 shrink-0 rounded-lg text-muted-foreground"
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          ) : (
             <SearchBar
               scope="jabar"
-              placeholder="Lokasi asal atau GPS"
-              ariaLabel="Dari: cari lokasi asal"
+              label="Dari"
+              placeholder="Cari lokasi asal"
+              clearLabel="Hapus pencarian asal"
               onSelectLocation={onSelectOrigin}
-              leadingAction={{
-                label: locating
-                  ? "Mencari lokasi…"
-                  : "Gunakan lokasi saya (GPS)",
-                onSelect: onLocate,
-                busy: locating,
-              }}
+              locationAction={{ onSelect: onLocate, busy: locating }}
+            />
+          )}
+        </div>
+        <div className="relative grid grid-cols-[2.375rem_minmax(0,1fr)] items-center">
+          <span
+            aria-hidden="true"
+            className="mx-auto flex size-5 items-center justify-center bg-card text-foreground"
+          >
+            <MapPin className="size-4.5" strokeWidth={2.25} />
+          </span>
+          <div className="min-w-0 border-t">
+            <SearchBar
+              key={destinationKey}
+              initialQuery={destinationName}
+              label="Ke"
+              clearLabel="Hapus tujuan"
+              onClear={onClearDestination}
+              onSelectLocation={onSelectDestination}
             />
           </div>
-        )}
+        </div>
       </div>
       {geoError && (
-        <p role="alert" className="pl-16 text-xs text-destructive">
+        <p role="alert" className="mt-1.5 px-2 text-xs text-destructive">
           {geoError}
         </p>
       )}
-      <div className="flex items-start gap-2">
-        <span className="mt-2.5 flex w-14 shrink-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-          <span className="size-2.5 rounded-full bg-foreground ring-2 ring-background" />
-          Ke
-        </span>
-        <div className="min-w-0 flex-1">
-          <SearchBar
-            key={destinationKey}
-            initialQuery={destinationName}
-            onClear={onClearDestination}
-            onSelectLocation={onSelectDestination}
-          />
-        </div>
-      </div>
       {(originLabel || destinationName) && (
         <Button
           type="button"
           variant="ghost"
           size="xs"
           onClick={onReset}
-          className="self-end"
+          className="mt-0.5 min-h-9 self-end rounded-lg text-muted-foreground"
         >
           <RotateCcw className="size-3.5" />
           Reset asal dan tujuan

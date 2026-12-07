@@ -635,8 +635,8 @@ export default function HomePage() {
       </aside>
 
       {/* Mobile Top Search Bar */}
-      <div className="absolute left-3 right-3 top-3 z-20 flex flex-col gap-2 md:hidden">
-        <div className="flex items-center justify-between gap-2 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md">
+      <div className="absolute left-3 right-3 top-3 z-30 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md md:hidden">
+        <div className="flex items-center justify-between gap-2 pb-2">
           <Image
             src="/brand/parkir-bandung-horizontal.png"
             alt="Parkir Bandung"
@@ -650,24 +650,22 @@ export default function HomePage() {
             className="max-md:min-h-11"
           />
         </div>
-        <div className="rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md">
-          <TripPlanner
-            destinationName={destination?.name ?? ""}
-            destinationKey={destKey}
-            originLabel={origin?.label ?? null}
-            onSelectOrigin={(loc) => {
-              setGeoError(null);
-              setOrigin({ lat: loc.lat, lng: loc.lng, label: loc.name });
-            }}
-            locating={locating}
-            geoError={geoError}
-            onLocate={handleLocate}
-            onClearOrigin={() => setOrigin(null)}
-            onClearDestination={handleClearDestination}
-            onReset={handleReset}
-            onSelectDestination={handleSelectDestination}
-          />
-        </div>
+        <TripPlanner
+          destinationName={destination?.name ?? ""}
+          destinationKey={destKey}
+          originLabel={origin?.label ?? null}
+          onSelectOrigin={(loc) => {
+            setGeoError(null);
+            setOrigin({ lat: loc.lat, lng: loc.lng, label: loc.name });
+          }}
+          locating={locating}
+          geoError={geoError}
+          onLocate={handleLocate}
+          onClearOrigin={() => setOrigin(null)}
+          onClearDestination={handleClearDestination}
+          onReset={handleReset}
+          onSelectDestination={handleSelectDestination}
+        />
       </div>
 
       {/* Mobile Bottom Sheet */}

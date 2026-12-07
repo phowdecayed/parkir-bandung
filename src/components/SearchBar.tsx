@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
-import { Crosshair, Loader2, MapPin, Search, X } from "lucide-react";
+import { Crosshair, Loader2, MapPin, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { POPULAR_LANDMARKS } from "@/data/bandung-seed";
 import { haversineMeters, isWithinBandungBounds } from "@/lib/geo";
@@ -21,10 +21,10 @@ interface SearchBarProps {
   /** Nilai awal kolom; ganti `key` dari induk untuk me-reset ke nilai baru. */
   initialQuery?: string;
   placeholder?: string;
-  ariaLabel?: string;
+  label: string;
+  clearLabel: string;
   scope?: SearchScope;
-  /** Aksi di puncak daftar saran, mis. "Gunakan lokasi saya (GPS)". */
-  leadingAction?: { label: string; onSelect: () => void; busy?: boolean };
+  locationAction?: { onSelect: () => void; busy: boolean };
   /** Dipanggil saat pengguna menghapus teks dengan tombol X (mis. untuk mereset tujuan). */
   onClear?: () => void;
 }
@@ -178,9 +178,10 @@ export function SearchBar({
   onSelectLocation,
   initialQuery = "",
   placeholder = "Tujuan, mis. Gedung Sate",
-  ariaLabel = "Ke: cari tujuan di Bandung",
+  label,
+  clearLabel,
   scope = "bandung",
-  leadingAction,
+  locationAction,
   onClear,
 }: SearchBarProps) {
   const [query, setQuery] = useState(initialQuery);
@@ -191,6 +192,7 @@ export function SearchBar({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abort = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   const listId = useId();
 
   const placeLabel = scope === "bandung" ? "di Bandung" : "di Jawa Barat";
@@ -291,9 +293,15 @@ export function SearchBar({
       setOpen(true);
       const n = listToShow.length;
       if (n === 0) return;
-      setActive((a) =>
-        e.key === "ArrowDown" ? (a + 1) % n : a <= 0 ? n - 1 : a - 1,
-      );
+      const index = active < n ? active : -1;
+      const next =
+        e.key === "ArrowDown" ? (index + 1) % n : index <= 0 ? n - 1 : index - 1;
+      setActive(next);
+      requestAnimationFrame(() => {
+        document.getElementById(`${listId}-${next}`)?.scrollIntoView({
+          block: "nearest",
+        });
+      });
     } else if (e.key === "Enter") {
       e.preventDefault();
       const chosen = active >= 0 ? listToShow[active] : undefined;
@@ -314,45 +322,79 @@ export function SearchBar({
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
     >
-      <div className="relative">
-        {loading ? (
-          <Loader2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-        ) : (
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="flex min-h-14 items-center gap-1 pr-1.5">
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor={inputId}
+            className="block cursor-text pt-1 text-xs font-semibold leading-4 text-foreground"
+          >
+            {label}
+          </label>
+          <Input
+            id={inputId}
+            ref={inputRef}
+            role="combobox"
+            value={query}
+            onFocus={() => setOpen(true)}
+            onChange={(e) => handleChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              open && active >= 0 && active < listToShow.length
+                ? `${listId}-${active}`
+                : undefined
+            }
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder={placeholder}
+            className="h-8 rounded-sm border-0 p-0 font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          />
+        </div>
+        {loading && (
+          <Loader2
+            aria-hidden="true"
+            className="size-4 shrink-0 animate-spin text-muted-foreground"
+          />
         )}
-        <Input
-          ref={inputRef}
-          role="combobox"
-          value={query}
-          onFocus={() => setOpen(true)}
-          onChange={(e) => handleChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={
-            open && active >= 0 ? `${listId}-${active}` : undefined
-          }
-          enterKeyHint="search"
-          autoComplete="off"
-          placeholder={placeholder}
-          className="pl-9 pr-9"
-          aria-label={ariaLabel}
-        />
         {query !== "" && (
           <button
             type="button"
             onClick={handleClear}
-            aria-label="Hapus teks pencarian"
-            className="absolute right-0.5 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
+            aria-label={clearLabel}
+            className="flex min-h-11 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-4" />
+          </button>
+        )}
+        {locationAction && (
+          <button
+            type="button"
+            disabled={locationAction.busy}
+            onClick={() => {
+              cancelPending();
+              setLoading(false);
+              setOpen(false);
+              locationAction.onSelect();
+            }}
+            aria-label={
+              locationAction.busy ? "Mencari lokasi GPS" : "GPS: gunakan lokasi saya"
+            }
+            className="flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-primary/8 px-2.5 text-xs font-semibold text-primary-hover hover:bg-primary/12 disabled:cursor-wait disabled:opacity-60"
+          >
+            {locationAction.busy ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <Crosshair aria-hidden="true" className="size-4" />
+            )}
+            GPS
           </button>
         )}
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 top-11 z-30 max-h-64 overflow-y-auto rounded-lg border bg-popover p-1.5 shadow-lg">
+        <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(16rem,36dvh)] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1.5 shadow-lg">
           <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-muted-foreground">
             <span>
               {isSearching
@@ -369,24 +411,6 @@ export function SearchBar({
               Tutup
             </button>
           </div>
-          {leadingAction && (
-            <button
-              type="button"
-              disabled={leadingAction.busy}
-              onClick={() => {
-                leadingAction.onSelect();
-                setOpen(false);
-              }}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium hover:bg-accent disabled:opacity-60"
-            >
-              {leadingAction.busy ? (
-                <Loader2 className="size-4 shrink-0 animate-spin text-blue-600" />
-              ) : (
-                <Crosshair className="size-4 shrink-0 text-blue-600" />
-              )}
-              {leadingAction.label}
-            </button>
-          )}
           <p role="status" className="sr-only">
             {loading
               ? "Mencari…"
