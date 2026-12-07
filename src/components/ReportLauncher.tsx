@@ -24,7 +24,7 @@ export function ReportLauncherButton({
       variant="outline"
       onClick={onClick}
       aria-haspopup="dialog"
-      className={`min-h-10 gap-2 bg-background shadow-md ${className ?? ""}`}
+      className={`h-11 gap-2 rounded-xl border-border bg-background/95 px-3 text-sm shadow-md backdrop-blur-md ${className ?? ""}`}
     >
       <Megaphone data-icon="inline-start" />
       Lapor
