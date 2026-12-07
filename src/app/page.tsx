@@ -597,7 +597,7 @@ export default function HomePage() {
         tabIndex={-1}
         open={desktopPanelExpanded}
         onToggle={(event) => setDesktopPanelExpanded(event.currentTarget.open)}
-        className="group/panel fixed left-4 top-4 z-20 hidden open:bottom-4 open:w-[410px] md:block"
+        className="group/panel fixed left-4 top-4 z-20 hidden open:bottom-4 open:w-102.5 md:block"
       >
         <summary
           className="relative z-10 flex h-11 cursor-pointer list-none items-center gap-2 rounded-xl border bg-background px-3 text-sm font-semibold shadow-md hover:bg-muted group-open/panel:absolute group-open/panel:right-3 group-open/panel:top-3 group-open/panel:size-9 group-open/panel:justify-center group-open/panel:border-transparent group-open/panel:bg-transparent group-open/panel:p-0 group-open/panel:text-muted-foreground group-open/panel:shadow-none group-open/panel:hover:bg-muted [&::-webkit-details-marker]:hidden"
