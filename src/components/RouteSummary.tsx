@@ -92,7 +92,7 @@ export function RouteSummary({
       role="region"
       aria-label="Rute ke tujuan"
       aria-live="polite"
-      className="sticky top-0 z-10 flex flex-col gap-3 rounded-xl border border-primary/30 bg-background p-3 shadow-md"
+      className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-background p-3 shadow-sm md:sticky md:top-0 md:z-10 md:shadow-md"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">

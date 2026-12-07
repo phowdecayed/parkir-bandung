@@ -10,13 +10,14 @@ import {
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 const DRAG_SLOP = 8;
-const COLLAPSE_DISTANCE = 56;
+const SNAP_DISTANCE = 56;
 
 interface SheetDrag {
   pointerId: number;
   startX: number;
   startY: number;
-  maxOffset: number;
+  startHeight: number;
+  handleHeight: number;
 }
 
 export function MobileParkingSheet({
@@ -34,24 +35,20 @@ export function MobileParkingSheet({
   const sheetRef = useRef<HTMLElement>(null);
   const dragRef = useRef<SheetDrag | null>(null);
   const suppressClick = useRef(false);
-  const [dragOffset, setDragOffset] = useState<number | null>(null);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
     suppressClick.current = false;
     const sheet = sheetRef.current;
-    if (!expanded || !sheet) return;
-
-    const maxOffset =
-      sheet.getBoundingClientRect().height -
-      event.currentTarget.getBoundingClientRect().height;
-    if (maxOffset < DRAG_SLOP) return;
+    if (!sheet) return;
 
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      maxOffset,
+      startHeight: sheet.getBoundingClientRect().height,
+      handleHeight: event.currentTarget.getBoundingClientRect().height,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -65,7 +62,10 @@ export function MobileParkingSheet({
     if (Math.max(dx, Math.abs(dy)) < DRAG_SLOP && !suppressClick.current) return;
 
     suppressClick.current = true;
-    setDragOffset(dy > dx ? Math.min(dy, drag.maxOffset) : 0);
+    const distance = expanded ? dy : -dy;
+    setDragHeight(
+      distance > dx ? Math.max(drag.handleHeight, drag.startHeight - dy) : null,
+    );
   }
 
   function endDrag(event: PointerEvent<HTMLButtonElement>) {
@@ -73,32 +73,41 @@ export function MobileParkingSheet({
     if (!drag || drag.pointerId !== event.pointerId) return;
 
     dragRef.current = null;
-    setDragOffset(null);
+    setDragHeight(null);
     const dx = Math.abs(event.clientX - drag.startX);
     const dy = event.clientY - drag.startY;
     suppressClick.current ||= Math.max(dx, Math.abs(dy)) >= DRAG_SLOP;
-    if (dy > dx && dy >= Math.min(COLLAPSE_DISTANCE, drag.maxOffset)) {
-      onExpandedChange(false);
+    const distance = expanded ? dy : -dy;
+    const threshold = expanded
+      ? Math.min(
+          SNAP_DISTANCE,
+          Math.max(DRAG_SLOP, drag.startHeight - drag.handleHeight),
+        )
+      : SNAP_DISTANCE;
+    if (distance > dx && distance >= threshold) {
+      onExpandedChange(!expanded);
     }
   }
 
   function cancelDrag(event: PointerEvent<HTMLButtonElement>) {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    setDragOffset(null);
+    setDragHeight(null);
   }
 
   return (
     <section
       ref={sheetRef}
       style={
-        dragOffset === null ? undefined : { transform: `translateY(${dragOffset}px)` }
+        dragHeight === null
+          ? undefined
+          : { maxHeight: `min(55dvh, ${dragHeight}px)` }
       }
-      className={`absolute bottom-0 left-0 right-0 z-20 flex flex-col rounded-t-2xl border-t bg-background/98 shadow-2xl backdrop-blur-md md:hidden ${
+      className={`absolute bottom-0 left-0 right-0 z-20 flex flex-col overflow-hidden rounded-t-2xl border-t bg-background/98 shadow-2xl backdrop-blur-md md:hidden ${
         expanded ? "max-h-[55dvh]" : "max-h-16"
       } ${
-        expanded && dragOffset === null
-          ? "motion-safe:transition-transform motion-safe:duration-150"
+        dragHeight === null
+          ? "motion-safe:transition-[max-height] motion-safe:duration-150"
           : ""
       }`}
     >
@@ -117,9 +126,7 @@ export function MobileParkingSheet({
         aria-expanded={expanded}
         aria-controls={contentId}
         aria-label="Tampilkan atau sembunyikan daftar parkir"
-        className={`flex w-full shrink-0 touch-none select-none flex-col items-center gap-1.5 rounded-t-2xl border-b px-4 pb-2.5 pt-2 text-left [-webkit-user-select:none] ${
-          expanded ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
-        }`}
+        className="flex w-full shrink-0 cursor-grab touch-none select-none flex-col items-center gap-1.5 rounded-t-2xl border-b px-4 pb-2.5 pt-2 text-left active:cursor-grabbing focus-visible:-outline-offset-2 [-webkit-user-select:none]"
       >
         <span
           aria-hidden="true"
@@ -139,10 +146,11 @@ export function MobileParkingSheet({
       </button>
       <div
         id={contentId}
-        hidden={!expanded}
-        className="min-h-0 flex-1 overflow-y-auto p-3.5"
+        hidden={!expanded && dragHeight === null}
+        inert={!expanded}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-3.5"
       >
-        {expanded && children}
+        {(expanded || dragHeight !== null) && children}
       </div>
     </section>
   );

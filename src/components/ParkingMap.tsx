@@ -43,6 +43,7 @@ export interface ActiveMapRoute {
 
 interface ParkingMapProps {
   desktopPanelExpanded: boolean;
+  mobilePlannerVisible: boolean;
   /** Tinggi lembar bawah di mobile; skala peta naik di atasnya. */
   sheetExpanded?: boolean;
   spots: ParkingSpotWithDistance[];
@@ -60,6 +61,22 @@ interface ParkingMapProps {
   showZones: boolean;
   onSelectSpot: (spotId: string) => void;
   onMapClick: (lat: number, lng: number) => void;
+}
+
+function mobileCameraPadding(
+  height: number,
+  side: number,
+  plannerVisible: boolean,
+  sheetExpanded: boolean,
+) {
+  const inset = sheetExpanded ? Math.round(height * 0.55) + 16 : 64;
+  const bottom = Math.min(inset, Math.max(0, height - 48));
+  return {
+    top: Math.min(plannerVisible ? 200 : 82, Math.max(0, height - bottom - 48)),
+    bottom,
+    left: side,
+    right: side,
+  };
 }
 
 function buildParkingMarkerHtml(
@@ -160,6 +177,7 @@ export function ParkingMap({
   onSelectSpot,
   onMapClick,
   desktopPanelExpanded,
+  mobilePlannerVisible,
   sheetExpanded = true,
 }: ParkingMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -172,12 +190,14 @@ export function ParkingMap({
   const onSelectSpotRef = useRef(onSelectSpot);
   const onPickNearbyRef = useRef(onPickNearby);
   const desktopPanelExpandedRef = useRef(desktopPanelExpanded);
+  const mobileLayoutRef = useRef({ mobilePlannerVisible, sheetExpanded });
   useEffect(() => {
     onMapClickRef.current = onMapClick;
     showZonesRef.current = showZones;
     onSelectSpotRef.current = onSelectSpot;
     onPickNearbyRef.current = onPickNearby;
     desktopPanelExpandedRef.current = desktopPanelExpanded;
+    mobileLayoutRef.current = { mobilePlannerVisible, sheetExpanded };
   });
   const [mapReady, setMapReady] = useState(false);
   // Legenda tertutup bawaan; pengguna membukanya bila perlu.
@@ -619,7 +639,10 @@ export function ParkingMap({
       const bounds = new maplibregl.LngLatBounds(coords[0], coords[0]);
       for (const pt of coords) bounds.extend(pt);
       const isDesktop = window.innerWidth >= 768;
+      const mobileLayout = mobileLayoutRef.current;
       map.fitBounds(bounds, {
+        // Replace the padding applied by the destination flyTo.
+        absolutePadding: true,
         padding: isDesktop
           ? {
               top: 90,
@@ -627,12 +650,12 @@ export function ParkingMap({
               left: desktopPanelExpandedRef.current ? 450 : 80,
               right: 80,
             }
-          : {
-              top: 200,
-              bottom: Math.round(window.innerHeight * 0.55) + 16,
-              left: 40,
-              right: 40,
-            },
+          : mobileCameraPadding(
+              map.getContainer().clientHeight,
+              40,
+              mobileLayout.mobilePlannerVisible,
+              mobileLayout.sheetExpanded,
+            ),
         maxZoom: 17.8,
         duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? 0
@@ -717,6 +740,7 @@ export function ParkingMap({
     destMarkerRef.current = destMarker;
 
     const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
+    const mobileLayout = mobileLayoutRef.current;
     map.flyTo({
       center: [destination.lng, destination.lat],
       zoom: 14.8,
@@ -727,12 +751,12 @@ export function ParkingMap({
             top: 60,
             bottom: 60,
           }
-        : {
-            left: 20,
-            right: 20,
-            top: 200,
-            bottom: Math.round(window.innerHeight * 0.55) + 16,
-          },
+        : mobileCameraPadding(
+            map.getContainer().clientHeight,
+            20,
+            mobileLayout.mobilePlannerVisible,
+            mobileLayout.sheetExpanded,
+          ),
       duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? 0
         : 750,
