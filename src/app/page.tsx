@@ -58,6 +58,12 @@ interface LegResult {
   route: ActiveMapRoute | null;
 }
 
+interface Destination {
+  name: string;
+  lat: number;
+  lng: number;
+}
+
 async function fetchLeg(
   from: { lat: number; lng: number },
   to: { lat: number; lng: number },
@@ -89,13 +95,10 @@ function legStatus(
 
 export default function HomePage() {
   // Belum ada tujuan di awal: peta menampilkan seluruh kota dan pengguna memilih sendiri.
-  const [destination, setDestination] = useState<{
-    name: string;
-    lat: number;
-    lng: number;
-  } | null>(null);
+  const [destination, setDestination] = useState<Destination | null>(null);
   const [vehicle, setVehicle] = useState<VehicleType>("mobil");
-  const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
+  // undefined memilih parkir otomatis, null berarti pengguna menutup rute.
+  const [preferredSpotId, setPreferredSpotId] = useState<string | null>();
   // Titik awal pengguna (opsional) dipisah dari tujuan. Hasil tiap kaki rute disimpan
   // bersama kunci permintaannya; status loading/error diturunkan dengan membandingkan
   // kunci, tanpa setState sinkron di dalam effect.
@@ -156,8 +159,15 @@ export default function HomePage() {
 
   function handleClearDestination() {
     setDestination(null);
-    setSelectedSpotId(null);
+    setPreferredSpotId(undefined);
     setPinned(null);
+  }
+
+  function handleSelectDestination(next: Destination) {
+    setDestination(next);
+    setPreferredSpotId(undefined);
+    setPinned(null);
+    setMobileExpanded(true);
   }
 
   function handleReset() {
@@ -313,7 +323,12 @@ export default function HomePage() {
   const metricsLoading = nearestSpots.length > 0 && osmMetrics.key !== destKey;
 
   const selectedSpot =
-    nearestSpots.find((sp) => sp.id === selectedSpotId) ?? null;
+    preferredSpotId === null
+      ? null
+      : (nearestSpots.find((spot) => spot.id === preferredSpotId) ??
+        nearestSpots[0] ??
+        null);
+  const selectedSpotId = selectedSpot?.id ?? null;
   const originKey = origin ? `${origin.lat},${origin.lng}` : null;
   const walkKey = selectedSpotId ? `${destKey}|${selectedSpotId}|foot` : null;
   const driveKey =
@@ -377,7 +392,7 @@ export default function HomePage() {
       drive={drive}
       walk={walk}
       onLocate={handleLocate}
-      onClose={() => setSelectedSpotId(null)}
+      onClose={() => setPreferredSpotId(null)}
     />
   ) : null;
 
@@ -534,23 +549,22 @@ export default function HomePage() {
         onPickNearby={(id) => {
           if (!destination) return; // tanpa tujuan, ikon hanya menampilkan popup nama
           setPinned({ destKey: `${destination.lat},${destination.lng}`, id });
-          setSelectedSpotId(id);
+          setPreferredSpotId(id);
           setMobileExpanded(true);
         }}
         routeLegs={routeLegs}
         origin={origin}
         showZones={showZones}
         onSelectSpot={(id) => {
-          setSelectedSpotId(id);
+          setPreferredSpotId(id);
           setMobileExpanded(true);
         }}
         onMapClick={(lat, lng) => {
-          setDestination({
+          handleSelectDestination({
             name: `Titik Peta (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
             lat,
             lng,
           });
-          setSelectedSpotId(null);
         }}
       />
 
@@ -594,10 +608,7 @@ export default function HomePage() {
             onClearOrigin={() => setOrigin(null)}
             onClearDestination={handleClearDestination}
             onReset={handleReset}
-            onSelectDestination={(loc) => {
-              setDestination({ name: loc.name, lat: loc.lat, lng: loc.lng });
-              setSelectedSpotId(null);
-            }}
+            onSelectDestination={handleSelectDestination}
           />
         </header>
 
@@ -611,7 +622,7 @@ export default function HomePage() {
             onVehicleChange={setVehicle}
             spots={displaySpots}
             selectedSpotId={selectedSpotId}
-            onSelectSpot={setSelectedSpotId}
+            onSelectSpot={setPreferredSpotId}
             nearbyWarnings={nearbyWarnings}
             nearbyReports={nearbyReports}
             ratedReportIds={ratedReportIds}
@@ -654,11 +665,7 @@ export default function HomePage() {
             onClearOrigin={() => setOrigin(null)}
             onClearDestination={handleClearDestination}
             onReset={handleReset}
-            onSelectDestination={(loc) => {
-              setDestination({ name: loc.name, lat: loc.lat, lng: loc.lng });
-              setSelectedSpotId(null);
-              setMobileExpanded(true);
-            }}
+            onSelectDestination={handleSelectDestination}
           />
         </div>
       </div>
@@ -703,7 +710,7 @@ export default function HomePage() {
               onVehicleChange={setVehicle}
               spots={displaySpots}
               selectedSpotId={selectedSpotId}
-              onSelectSpot={setSelectedSpotId}
+              onSelectSpot={setPreferredSpotId}
               nearbyWarnings={nearbyWarnings}
               nearbyReports={nearbyReports}
               ratedReportIds={ratedReportIds}
