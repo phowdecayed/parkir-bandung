@@ -1020,7 +1020,7 @@ export function ParkingMap({
                 swatch={
                   <span className="inline-block size-2.5 rounded-full bg-sky-600" />
                 }
-                label="Tepi jalan (TPE)"
+                label="Parkir tepi jalan"
               />
               <LegendItem
                 swatch={
@@ -1029,22 +1029,30 @@ export function ParkingMap({
                 label="Khusus motor"
               />
             </LegendGroup>
-            <LegendGroup title="Rambu">
+            <LegendGroup title="Laporan warga">
+              {REPORT_LEGEND_ITEMS.map(({ type, label }) => (
+                <LegendItem
+                  key={type}
+                  swatch={
+                    <span
+                      className="[&>svg]:size-4"
+                      dangerouslySetInnerHTML={{ __html: buildSignMarkerHtml(type) }}
+                    />
+                  }
+                  label={label}
+                />
+              ))}
               <LegendItem
-                swatch={
-                  <span className="inline-block size-2.5 rounded-full border-2 border-red-600 bg-white" />
-                }
-                label="P / S coret (laporan warga)"
+                swatch={<span className="inline-block h-1 w-4 bg-red-700" />}
+                label="Perkiraan jangkauan larangan rambu"
               />
+            </LegendGroup>
+            <LegendGroup title="Penertiban">
               <LegendItem
                 swatch={
                   <span className="inline-block h-0 w-4 border-t-[3px] border-dashed border-red-600" />
                 }
                 label="Sering ditertibkan (belum diverifikasi)"
-              />
-              <LegendItem
-                swatch={<span className="inline-block h-1 w-4 bg-red-700" />}
-                label="Jangkauan larangan rambu (laporan warga)"
               />
             </LegendGroup>
             {showZones && (
@@ -1103,11 +1111,20 @@ function LegendItem({
 }) {
   return (
     <span className="flex items-center gap-2 font-medium text-foreground">
-      <span className="flex w-3.5 shrink-0 justify-center">{swatch}</span>
+      <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">
+        {swatch}
+      </span>
       {label}
     </span>
   );
 }
+
+const REPORT_LEGEND_ITEMS = [
+  { type: "p_coret", label: "Dilarang parkir" },
+  { type: "s_coret", label: "Dilarang berhenti" },
+  { type: "rawan_derek", label: "Rawan gembok atau derek" },
+  { type: "jukir_liar", label: "Jukir liar / getok tarif" },
+] as const;
 
 const SCALE_STEPS = [1, 2, 5];
 const SCALE_MAX_PX = 110;
