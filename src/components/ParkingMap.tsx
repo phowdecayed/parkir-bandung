@@ -43,9 +43,7 @@ export interface ActiveMapRoute {
 
 interface ParkingMapProps {
   desktopPanelExpanded: boolean;
-  mobilePlannerVisible: boolean;
-  /** Tinggi lembar bawah di mobile; skala peta naik di atasnya. */
-  sheetExpanded?: boolean;
+  mobileMapAreaRef: React.RefObject<HTMLDivElement | null>;
   spots: ParkingSpotWithDistance[];
   restrictedCorridors: RestrictedCorridor[];
   reports: SignReportRecord[];
@@ -63,17 +61,30 @@ interface ParkingMapProps {
   onMapClick: (lat: number, lng: number) => void;
 }
 
-function mobileCameraPadding(
-  height: number,
-  side: number,
-  plannerVisible: boolean,
-  sheetExpanded: boolean,
-) {
-  const inset = sheetExpanded ? Math.round(height * 0.55) + 16 : 64;
-  const bottom = Math.min(inset, Math.max(0, height - 48));
+interface MobileMapInsets {
+  top: number;
+  bottom: number;
+  height: number;
+  width: number;
+}
+
+function readMobileMapInsets(canvas: HTMLElement, area: HTMLElement | null) {
+  const available = area?.getBoundingClientRect();
+  if (!available?.height) return null;
+  const map = canvas.getBoundingClientRect();
   return {
-    top: Math.min(plannerVisible ? 200 : 82, Math.max(0, height - bottom - 48)),
-    bottom,
+    top: Math.max(0, Math.round(available.top - map.top)),
+    bottom: Math.max(0, Math.round(map.bottom - available.bottom)),
+    height: Math.round(available.height),
+    width: Math.round(map.width),
+  };
+}
+
+function mobileCameraPadding(insets: MobileMapInsets | null, side: number) {
+  const clearance = Math.min(56, Math.round((insets?.height ?? 0) / 3));
+  return {
+    top: (insets?.top ?? 0) + clearance,
+    bottom: (insets?.bottom ?? 0) + clearance,
     left: side,
     right: side,
   };
@@ -177,8 +188,7 @@ export function ParkingMap({
   onSelectSpot,
   onMapClick,
   desktopPanelExpanded,
-  mobilePlannerVisible,
-  sheetExpanded = true,
+  mobileMapAreaRef,
 }: ParkingMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -190,16 +200,47 @@ export function ParkingMap({
   const onSelectSpotRef = useRef(onSelectSpot);
   const onPickNearbyRef = useRef(onPickNearby);
   const desktopPanelExpandedRef = useRef(desktopPanelExpanded);
-  const mobileLayoutRef = useRef({ mobilePlannerVisible, sheetExpanded });
   useEffect(() => {
     onMapClickRef.current = onMapClick;
     showZonesRef.current = showZones;
     onSelectSpotRef.current = onSelectSpot;
     onPickNearbyRef.current = onPickNearby;
     desktopPanelExpandedRef.current = desktopPanelExpanded;
-    mobileLayoutRef.current = { mobilePlannerVisible, sheetExpanded };
   });
   const [mapReady, setMapReady] = useState(false);
+  const [mobileInsets, setMobileInsets] = useState<MobileMapInsets | null>(null);
+
+  useEffect(() => {
+    const area = mobileMapAreaRef.current;
+    const canvas = containerRef.current;
+    const wrapper = canvas?.parentElement;
+    if (!area || !canvas || !wrapper) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      const next = readMobileMapInsets(canvas, area);
+      wrapper.style.setProperty("--mobile-sheet-height", `${next?.bottom ?? 0}px`);
+      wrapper.style.setProperty("--mobile-map-height", `${next?.height ?? 0}px`);
+      // Biarkan kontrol mengikuti drawer saat ditarik. Atur kamera setelah ukuran stabil.
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        setMobileInsets((current) =>
+          current?.top === next?.top &&
+          current?.bottom === next?.bottom &&
+          current?.height === next?.height &&
+          current?.width === next?.width
+            ? current
+            : next,
+        );
+      }, 150);
+    });
+    observer.observe(canvas);
+    for (const panel of area.parentElement?.children ?? []) observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [mobileMapAreaRef]);
   // Legenda tertutup bawaan; pengguna membukanya bila perlu.
   const [legendVisible, setLegendOpen] = useState(false);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
@@ -639,7 +680,6 @@ export function ParkingMap({
       const bounds = new maplibregl.LngLatBounds(coords[0], coords[0]);
       for (const pt of coords) bounds.extend(pt);
       const isDesktop = window.innerWidth >= 768;
-      const mobileLayout = mobileLayoutRef.current;
       map.fitBounds(bounds, {
         // Replace the padding applied by the destination flyTo.
         absolutePadding: true,
@@ -651,10 +691,9 @@ export function ParkingMap({
               right: 80,
             }
           : mobileCameraPadding(
-              map.getContainer().clientHeight,
+              mobileInsets ??
+                readMobileMapInsets(map.getContainer(), mobileMapAreaRef.current),
               40,
-              mobileLayout.mobilePlannerVisible,
-              mobileLayout.sheetExpanded,
             ),
         maxZoom: 17.8,
         duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -662,7 +701,7 @@ export function ParkingMap({
           : 700,
       });
     }
-  }, [routeLegs, mapReady]);
+  }, [routeLegs, mapReady, mobileInsets, mobileMapAreaRef]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -740,7 +779,6 @@ export function ParkingMap({
     destMarkerRef.current = destMarker;
 
     const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
-    const mobileLayout = mobileLayoutRef.current;
     map.flyTo({
       center: [destination.lng, destination.lat],
       zoom: 14.8,
@@ -752,17 +790,15 @@ export function ParkingMap({
             bottom: 60,
           }
         : mobileCameraPadding(
-            map.getContainer().clientHeight,
+            readMobileMapInsets(map.getContainer(), mobileMapAreaRef.current),
             20,
-            mobileLayout.mobilePlannerVisible,
-            mobileLayout.sheetExpanded,
           ),
       duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? 0
         : 750,
       essential: true,
     });
-  }, [destination]);
+  }, [destination, mobileMapAreaRef]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -945,13 +981,13 @@ export function ParkingMap({
       </p>
 
       <div
-        className={`absolute right-3 z-10 flex flex-col items-end gap-2 md:bottom-12 ${
-          sheetExpanded ? "bottom-[calc(55dvh+0.75rem)]" : "bottom-[5rem]"
-        }`}
+        className="absolute right-3 bottom-[calc(var(--mobile-sheet-height,0px)+0.75rem)] z-10 flex flex-col items-end gap-2 md:bottom-12"
       >
         <section
           aria-label="Legenda peta"
-          className="w-48 overflow-hidden rounded-xl border bg-background/95 text-xs shadow-md backdrop-blur-md"
+          className={`overflow-hidden rounded-xl border bg-background/95 text-xs shadow-md backdrop-blur-md ${
+            legendVisible ? "w-48" : "w-auto md:w-48"
+          }`}
         >
           <button
             type="button"
@@ -971,7 +1007,7 @@ export function ParkingMap({
             id="legenda-peta"
             hidden={!legendVisible}
             data-open={legendVisible}
-            className="flex-col gap-2 border-t px-3 py-2.5 data-[open=true]:flex"
+            className="max-h-[max(2.5rem,calc(var(--mobile-map-height,35dvh)-3.5rem))] flex-col gap-2 overflow-y-auto overscroll-contain border-t px-3 py-2.5 data-[open=true]:flex md:max-h-none"
           >
             <LegendGroup title="Parkir">
               <LegendItem
@@ -1038,7 +1074,6 @@ export function ParkingMap({
         map={mapInstance}
         ready={mapReady}
         desktopPanelExpanded={desktopPanelExpanded}
-        sheetExpanded={sheetExpanded}
       />
     </div>
   );
@@ -1094,12 +1129,10 @@ function MapScale({
   map,
   ready,
   desktopPanelExpanded,
-  sheetExpanded,
 }: {
   map: maplibregl.Map | null;
   ready: boolean;
   desktopPanelExpanded: boolean;
-  sheetExpanded: boolean;
 }) {
   const [scale, setScale] = useState<{ meters: number; px: number } | null>(
     null,
@@ -1134,9 +1167,7 @@ function MapScale({
     <div
       role="img"
       aria-label={`Skala peta: ${formatDistance(scale.meters)}`}
-      className={`pointer-events-none absolute left-3 z-10 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md md:bottom-3 ${
-        sheetExpanded ? "bottom-[calc(55dvh+0.75rem)]" : "bottom-[5rem]"
-      } ${
+      className={`pointer-events-none absolute bottom-[calc(var(--mobile-sheet-height,0px)+0.75rem)] left-3 z-10 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md md:bottom-3 ${
         desktopPanelExpanded ? "md:left-[434px]" : ""
       }`}
     >

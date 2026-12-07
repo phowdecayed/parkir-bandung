@@ -101,10 +101,10 @@ export function MobileParkingSheet({
       style={
         dragHeight === null
           ? undefined
-          : { maxHeight: `min(55dvh, ${dragHeight}px)` }
+          : { maxHeight: `min(46dvh, ${dragHeight}px)` }
       }
-      className={`absolute bottom-0 left-0 right-0 z-20 flex flex-col overflow-hidden rounded-t-2xl border-t bg-background/98 shadow-2xl backdrop-blur-md md:hidden ${
-        expanded ? "max-h-[55dvh]" : "max-h-16"
+      className={`pointer-events-auto flex min-h-12 flex-col overflow-hidden rounded-t-2xl border-t bg-background/98 shadow-2xl backdrop-blur-md ${
+        expanded ? "max-h-[46dvh]" : "max-h-16"
       } ${
         dragHeight === null
           ? "motion-safe:transition-[max-height] motion-safe:duration-150"

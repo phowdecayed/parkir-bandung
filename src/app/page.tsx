@@ -2,7 +2,7 @@
 
 import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -129,6 +129,7 @@ export default function HomePage() {
   const [mobileExpanded, setMobileExpanded] = useState(true);
   const [editingMobileTrip, setEditingMobileTrip] = useState(false);
   const mobilePlannerVisible = !origin || !destination || editingMobileTrip;
+  const mobileMapAreaRef = useRef<HTMLDivElement>(null);
   const [reports, setReports] = useState<SignReportRecord[]>(
     INITIAL_COMMUNITY_REPORTS,
   );
@@ -557,8 +558,7 @@ export default function HomePage() {
       {/* Full-bleed Map Viewport */}
       <ParkingMap
         desktopPanelExpanded={desktopPanelExpanded}
-        mobilePlannerVisible={mobilePlannerVisible}
-        sheetExpanded={mobileExpanded}
+        mobileMapAreaRef={mobileMapAreaRef}
         spots={displaySpots}
         restrictedCorridors={BANDUNG_RESTRICTED_CORRIDORS}
         reports={visibleReports}
@@ -675,98 +675,106 @@ export default function HomePage() {
       </details>
 
       {/* Mobile Top Search Bar */}
-      <div className="absolute left-3 right-3 top-3 z-30 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md md:hidden">
-        <div className="flex items-center justify-between gap-2">
-          {mobilePlannerVisible && (
-            <Image
-              src="/brand/parkir-bandung-horizontal.png"
-              alt="Parkir Bandung"
-              width={321}
-              height={105}
-              className="ml-1.5 mr-auto h-auto w-32 min-w-0"
-              unoptimized
+      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col md:hidden">
+        <div className="pointer-events-auto relative z-10 mx-3 mt-3 shrink-0 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2">
+            {mobilePlannerVisible && (
+              <Image
+                src="/brand/parkir-bandung-horizontal.png"
+                alt="Parkir Bandung"
+                width={321}
+                height={105}
+                className="ml-1.5 mr-auto h-auto w-32 min-w-0"
+                unoptimized
+              />
+            )}
+            {origin && destination && (
+              <button
+                type="button"
+                aria-controls="pemilih-perjalanan-mobile"
+                aria-expanded={mobilePlannerVisible}
+                aria-label={
+                  mobilePlannerVisible ? "Ringkas panel perjalanan" : undefined
+                }
+                onClick={() => setEditingMobileTrip(!mobilePlannerVisible)}
+                className={`flex h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-left hover:bg-muted ${
+                  mobilePlannerVisible ? "shrink-0" : "min-w-0 flex-1"
+                }`}
+              >
+                {mobilePlannerVisible ? (
+                  <ChevronUp aria-hidden="true" className="size-4" />
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-semibold text-primary">
+                        Ubah perjalanan
+                      </span>
+                      <span className="block truncate text-sm font-medium">
+                        {destination.name}
+                      </span>
+                    </span>
+                    <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+                  </>
+                )}
+              </button>
+            )}
+            <ReportLauncherButton
+              onClick={() => setChooserOpen(true)}
+              className="max-md:min-h-11"
             />
-          )}
-          {origin && destination && (
-            <button
-              type="button"
-              aria-controls="pemilih-perjalanan-mobile"
-              aria-expanded={mobilePlannerVisible}
-              aria-label={
-                mobilePlannerVisible ? "Ringkas panel perjalanan" : undefined
-              }
-              onClick={() => setEditingMobileTrip(!mobilePlannerVisible)}
-              className={`flex h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-left hover:bg-muted ${
-                mobilePlannerVisible ? "shrink-0" : "min-w-0 flex-1"
-              }`}
-            >
-              {mobilePlannerVisible ? (
-                <ChevronUp aria-hidden="true" className="size-4" />
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold text-primary">
-                      Ubah perjalanan
-                    </span>
-                    <span className="block truncate text-sm font-medium">
-                      {destination.name}
-                    </span>
-                  </span>
-                  <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-                </>
-              )}
-            </button>
-          )}
-          <ReportLauncherButton
-            onClick={() => setChooserOpen(true)}
-            className="max-md:min-h-11"
-          />
+          </div>
+          <div
+            id="pemilih-perjalanan-mobile"
+            hidden={!mobilePlannerVisible}
+            className="mt-2"
+          >
+            <TripPlanner
+              destinationName={destination?.name ?? ""}
+              destinationKey={destKey}
+              originLabel={origin?.label ?? null}
+              onSelectOrigin={handleSelectOrigin}
+              locating={locating}
+              geoError={geoError}
+              onLocate={handleLocate}
+              onClearOrigin={() => setOrigin(null)}
+              onClearDestination={handleClearDestination}
+              onReset={handleReset}
+              onSelectDestination={handleSelectDestination}
+            />
+          </div>
         </div>
-        <div
-          id="pemilih-perjalanan-mobile"
-          hidden={!mobilePlannerVisible}
-          className="mt-2"
-        >
-          <TripPlanner
-            destinationName={destination?.name ?? ""}
-            destinationKey={destKey}
-            originLabel={origin?.label ?? null}
-            onSelectOrigin={handleSelectOrigin}
-            locating={locating}
-            geoError={geoError}
-            onLocate={handleLocate}
-            onClearOrigin={() => setOrigin(null)}
-            onClearDestination={handleClearDestination}
-            onReset={handleReset}
-            onSelectDestination={handleSelectDestination}
-          />
-        </div>
-      </div>
 
-      <MobileParkingSheet
-        expanded={mobileExpanded}
-        onExpandedChange={setMobileExpanded}
-        title={sheetTitle}
-      >
-        <ParkingPanel
-          {...routePanelProps}
-          hasDestination={destination !== null}
-          destinationName={destination?.name ?? "Belum ada tujuan"}
-          zoneId={detectedZone?.id ?? null}
-          vehicle={vehicle}
-          onVehicleChange={setVehicle}
-          spots={displaySpots}
-          selectedSpotId={selectedSpotId}
-          onSelectSpot={setPreferredSpotId}
-          nearbyWarnings={nearbyWarnings}
-          nearbyReports={nearbyReports}
-          ratedReportIds={ratedReportIds}
-          onRateReport={handleRateReport}
-          showZones={showZones}
-          onToggleZones={() => setShowZones((prev) => !prev)}
+        <div
+          ref={mobileMapAreaRef}
+          aria-hidden="true"
+          className="min-h-[clamp(3.5rem,calc(100dvh-17.5rem),min(30dvh,14rem))] flex-1"
         />
-        <ContributeFooter className="mt-4 border-t px-0" />
-      </MobileParkingSheet>
+
+        <MobileParkingSheet
+          expanded={mobileExpanded}
+          onExpandedChange={setMobileExpanded}
+          title={sheetTitle}
+        >
+          <ParkingPanel
+            {...routePanelProps}
+            hasDestination={destination !== null}
+            destinationName={destination?.name ?? "Belum ada tujuan"}
+            zoneId={detectedZone?.id ?? null}
+            vehicle={vehicle}
+            onVehicleChange={setVehicle}
+            spots={displaySpots}
+            selectedSpotId={selectedSpotId}
+            onSelectSpot={setPreferredSpotId}
+            nearbyWarnings={nearbyWarnings}
+            nearbyReports={nearbyReports}
+            ratedReportIds={ratedReportIds}
+            onRateReport={handleRateReport}
+            showZones={showZones}
+            onToggleZones={() => setShowZones((prev) => !prev)}
+          />
+          <ContributeFooter className="mt-4 border-t px-0" />
+        </MobileParkingSheet>
+      </div>
       <ReportChooserDialog
         open={chooserOpen}
         onOpenChange={setChooserOpen}
