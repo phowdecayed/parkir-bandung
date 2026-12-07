@@ -3,12 +3,8 @@
 import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { MobileParkingSheet } from "@/components/MobileParkingSheet";
 import { ParkingMap, type ActiveMapRoute } from "@/components/ParkingMap";
 import { ParkingPanel } from "@/components/ParkingPanel";
 import { TripPlanner } from "@/components/TripPlanner";
@@ -699,58 +695,30 @@ export default function HomePage() {
         />
       </div>
 
-      {/* Mobile Bottom Sheet */}
-      <section
-        className={`absolute bottom-0 left-0 right-0 z-20 flex flex-col rounded-t-2xl border-t bg-background/98 shadow-2xl backdrop-blur-md transition-all md:hidden ${
-          mobileExpanded ? "max-h-[55dvh]" : "max-h-16"
-        }`}
+      <MobileParkingSheet
+        expanded={mobileExpanded}
+        onExpandedChange={setMobileExpanded}
+        title={sheetTitle}
       >
-        <button
-          type="button"
-          onClick={() => setMobileExpanded((prev) => !prev)}
-          aria-expanded={mobileExpanded}
-          aria-label="Tampilkan atau sembunyikan daftar parkir"
-          className="flex w-full cursor-pointer flex-col items-center gap-1.5 border-b px-4 pb-2.5 pt-2 text-left"
-        >
-          <span
-            aria-hidden
-            className="h-1 w-9 rounded-full bg-muted-foreground/30"
-          />
-          <span className="flex w-full items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold">{sheetTitle}</span>
-            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-              {mobileExpanded ? "Sembunyikan" : "Lihat daftar"}
-              {mobileExpanded ? (
-                <ChevronDown className="size-4" />
-              ) : (
-                <ChevronUp className="size-4" />
-              )}
-            </span>
-          </span>
-        </button>
-        {mobileExpanded && (
-          <div className="flex-1 overflow-y-auto p-3.5">
-            <ParkingPanel
-              {...routePanelProps}
-              hasDestination={destination !== null}
-              destinationName={destination?.name ?? "Belum ada tujuan"}
-              zoneId={detectedZone?.id ?? null}
-              vehicle={vehicle}
-              onVehicleChange={setVehicle}
-              spots={displaySpots}
-              selectedSpotId={selectedSpotId}
-              onSelectSpot={setPreferredSpotId}
-              nearbyWarnings={nearbyWarnings}
-              nearbyReports={nearbyReports}
-              ratedReportIds={ratedReportIds}
-              onRateReport={handleRateReport}
-              showZones={showZones}
-              onToggleZones={() => setShowZones((prev) => !prev)}
-            />
-            <ContributeFooter className="mt-4 border-t px-0" />
-          </div>
-        )}
-      </section>
+        <ParkingPanel
+          {...routePanelProps}
+          hasDestination={destination !== null}
+          destinationName={destination?.name ?? "Belum ada tujuan"}
+          zoneId={detectedZone?.id ?? null}
+          vehicle={vehicle}
+          onVehicleChange={setVehicle}
+          spots={displaySpots}
+          selectedSpotId={selectedSpotId}
+          onSelectSpot={setPreferredSpotId}
+          nearbyWarnings={nearbyWarnings}
+          nearbyReports={nearbyReports}
+          ratedReportIds={ratedReportIds}
+          onRateReport={handleRateReport}
+          showZones={showZones}
+          onToggleZones={() => setShowZones((prev) => !prev)}
+        />
+        <ContributeFooter className="mt-4 border-t px-0" />
+      </MobileParkingSheet>
       <ReportChooserDialog
         open={chooserOpen}
         onOpenChange={setChooserOpen}
