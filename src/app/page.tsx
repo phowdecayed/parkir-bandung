@@ -633,7 +633,7 @@ export default function HomePage() {
                 />
               </h1>
               <p className="text-xs text-muted-foreground">
-                Peta parkir, tarif zona &amp; anti-derek
+                Peta parkir, tarif zona &amp; hindari derek
               </p>
             </div>
             <TripPlanner

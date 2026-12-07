@@ -8,7 +8,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 - Parkir terdekat memberi catatan "Jalan memutar" bila jalur pejalan kaki lebih dari 2x garis lurus dan selisihnya lebih dari 200 m (mis. kompleks berpagar seperti Gedung Sate: garis lurus sekitar 100 m, rute OSM 1,0 km). Itu memang jalur OSM, bukan salah hitung, jadi urutan tetap mengikuti jarak jalan kaki.
 - Pencarian: akhiran "Bandung" tidak lagi ditempel ke kueri Photon (bbox sudah membatasi, dan akhiran itu membuat "Bandara Husein Sastranegara" hanya menemukan restoran). Delapan tujuan populer ditambahkan (bandara, Stasiun Bandung dan Kiaracondong, Terminal Leuwipanjang dan Cicaheum, RSHS, BIP, ITB). Permintaan Photon dan Nominatim dibatasi 6 detik agar tidak menggantung.
-- Tagline header tidak lagi menulis "Parkir resmi" (data masih belum terverifikasi): menjadi "Peta parkir, tarif zona & anti-derek".
+- Tagline header tidak lagi menulis "Parkir resmi" (data masih belum terverifikasi): menjadi "Peta parkir, tarif zona & hindari derek".
 - Data parkir OSM disaring: lahan milik usaha kecil (SPBU, minimarket, restoran cepat saji, bank, ruko) dan lahan tanpa nama di sebelahnya disembunyikan, sedangkan mal, stasiun, terminal, rumah sakit, pasar, hotel, kampus, dan gedung parkir tetap tampil walau OSM menandainya khusus pelanggan. Titik turun dari 466 menjadi 339. Titik tanpa nama diberi label "dekat …" dari pencarian terbalik OSM (`scripts/enrich-osm-parking.py`).
 - Jenis tempat parkir mengikuti Perwal 121/2022 Pasal 1: tepi jalan (TPE), gedung parkir, pelataran parkir. Tampil sebagai badge di kartu dan popup peta, plus filter di panel. Gedung dan pelataran di lingkungan simpul transportasi, pendidikan, atau kesehatan diberi badge tambahan (dikenali dari nama tempat).
 - Panel memuat ringkasan hak pengguna di gedung dan pelataran: masa tenggang 3 menit, karcis wajib, tarif sudah termasuk pajak dan keamanan, ganti rugi lewat asuransi, denda karcis hilang (Perwal 121/2022 Pasal 5, 6, 8, 16).
@@ -29,7 +29,6 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan
 
 - Halaman `/tentang`: asal data, batasan, tanggal data diperbarui, ringkasan privasi (termasuk catatan bahwa foto rambu publik dan metadata EXIF tidak dihapus), dan kontak lewat isu GitHub. Ditautkan dari footer panel.
 - Laporan jukir liar punya kolom opsional "Jumlah yang ditagih (Rp)", tampil di popup. Migrasi `009_sign_report_amount.sql`.
-
 - Laporan rambu P coret dan S coret bisa memuat arah kendaraan dan jarak papan tambahan. Peta menggambar garis jangkauan (baku 30 m menurut PM 13/2014 Pasal 42, atau sesuai papan tambahan). Migrasi `008_sign_report_extent.sql`. Catatan pengembangan lanjutan ada di `docs/rambu-larangan-parkir.md`.
 - Metadata OpenGraph dan Twitter dengan gambar pratinjau tautan baru.
 - `/api/parking-reports` menyimpan ke Supabase (GET, POST, PATCH) bila service role terpasang, dengan pembatas laju per IP; tanpa itu tetap berjalan di mode lokal.
