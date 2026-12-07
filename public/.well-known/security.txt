@@ -1,0 +1,4 @@
+Contact: https://github.com/phowdecayed/parkir-bandung/security/advisories/new
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: id, en
+Canonical: https://parkir-bandung.vercel.app/.well-known/security.txt
