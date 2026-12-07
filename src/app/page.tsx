@@ -1,6 +1,7 @@
 "use client";
 
 import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
+import { DISHUB_STREET_PARKING_SPOTS } from "@/data/dishub-spots";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -249,7 +250,7 @@ export default function HomePage() {
     const community = parkingReports
       .map(communitySpotFromReport)
       .filter((x): x is NonNullable<typeof x> => x !== null);
-    return [...community, ...ALL_PARKING_SPOTS];
+    return [...community, ...DISHUB_STREET_PARKING_SPOTS, ...ALL_PARKING_SPOTS];
   }, [parkingReports]);
   const [reportDialog, setReportDialog] = useState<{
     open: boolean;

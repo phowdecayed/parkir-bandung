@@ -952,6 +952,8 @@ export function ParkingMap({
                 ? "Khusus motor"
                 : "",
               sp.access === "customers" ? "Khusus pelanggan" : "",
+              sp.parkingPosition,
+              sp.source === "dishub" ? sp.notes : "",
               spotSourceLabel(sp.source),
               sp.source === "community" ? sp.legalBasis : "",
             ]

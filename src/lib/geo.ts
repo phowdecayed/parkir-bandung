@@ -37,8 +37,8 @@ export interface ParkingSpot {
   isVerified: boolean;
   legalBasis: string;
   notes?: string;
-  /** Asal data: "osm" = OpenStreetMap (tarif belum terverifikasi), "community" = laporan warga. */
-  source?: "osm" | "community";
+  parkingPosition?: string;
+  source?: "osm" | "community" | "dishub";
   /** false bila tarif tidak diketahui (rate di atas tidak boleh ditampilkan). Default true. */
   tariffKnown?: boolean;
   /** true bila OSM menandai fee=no. */

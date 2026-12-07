@@ -333,6 +333,14 @@ export function ParkingPanel({
                       )
                     </Badge>
                   </div>
+                  {spot.source === "dishub" && (
+                    <div className="space-y-0.5 text-xs text-muted-foreground">
+                      <p className="font-medium text-foreground">
+                        Posisi parkir {spot.parkingPosition ?? "tidak tercantum"}
+                      </p>
+                      <p>{spot.notes}</p>
+                    </div>
+                  )}
                   {spot.detourFromMeters !== undefined && (
                     <p className="text-xs text-muted-foreground">
                       Jalan memutar: garis lurus hanya {spot.detourFromMeters}{" "}

@@ -26,7 +26,7 @@ Konstanta tarif ada di `src/lib/regulations.ts`.
 ## Sumber data
 
 - Peta dasar, titik parkir, batas kota, dan geometri jalan: © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
-- Daftar ruas jalan per zona: [OpenData Kota Bandung](https://opendata.bandung.go.id).
+- Daftar ruas dan posisi parkir tepi jalan: [Open Data Kota Bandung](https://opendata.bandung.go.id/dataset/lokasi-parkir-di-kota-bandung-2). Untuk memperbarui pin, jalankan `python3 scripts/build-dishub-street-parking.py <CSV-atau-ZIP> <JSON-Overpass>`. Skrip menempatkan pin perkiraan di tengah ruas atau segmen yang cocok dengan jaringan jalan OSM. Baris yang koordinatnya belum ditemukan tetap tersimpan dalam data hasil impor.
 - Pencarian lokasi: Nominatim. Rute: OSRM/FOSSGIS dengan cadangan Valhalla. Layanan publik ini punya batas pemakaian; untuk produksi gunakan instans sendiri.
 
 ## Memulai

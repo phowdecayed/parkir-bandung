@@ -362,23 +362,22 @@ export function rowToReport(row: Record<string, unknown>): ParkingReport {
   };
 }
 
-/** Sumber yang ditampilkan ke pengguna: laporan warga atau OpenStreetMap. */
+/** Sumber titik parkir yang ditampilkan ke pengguna. */
 export const SPOT_SOURCE_LABEL = {
   community: "Laporan Wargi",
   osm: "OpenStreetMap",
+  dishub: "Dishub Kota Bandung",
 } as const;
 
-export function spotSourceLabel(source: string | undefined): string {
-  return source === "community"
-    ? SPOT_SOURCE_LABEL.community
-    : SPOT_SOURCE_LABEL.osm;
+export function spotSourceLabel(source: ParkingSpot["source"]): string {
+  return SPOT_SOURCE_LABEL[source ?? "osm"];
 }
 
 /** Label singkat jenis tempat parkir untuk badge dan filter. */
 export const PLACE_KIND_SHORT: Record<PlaceKind, string> = {
   gedung: "Gedung parkir",
   pelataran: "Pelataran parkir",
-  tepi_jalan: "Tepi jalan (TPE)",
+  tepi_jalan: "Tepi jalan",
   informal: "Informal",
 };
 

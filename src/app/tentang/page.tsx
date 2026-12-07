@@ -48,10 +48,10 @@ const DATA_SOURCES = [
   },
   {
     icon: Layers,
-    title: "Zona & ruas jalan",
+    title: "Zona & parkir tepi jalan",
     badge: "Data Terbuka Bandung (2026)",
     description:
-      "Diolah dari himpunan data terbuka Kota Bandung \"Lokasi Parkir di Kota Bandung\" (2026), lalu dicocokkan ke jaringan jalan OpenStreetMap.",
+      "Zona, posisi, dan keterangan parkir tepi jalan bersumber dari data Dishub Kota Bandung (2026). Pin menunjukkan perkiraan lokasi pada ruas yang berhasil dicocokkan ke OpenStreetMap.",
   },
   {
     icon: Route,
