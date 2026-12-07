@@ -814,7 +814,8 @@ export function ParkingMap({
       }
       const score = document.createElement("div");
       score.style.cssText = "margin-top:6px;font-size:11px;color:#0f766e;";
-      score.textContent = `Skor: ${rep.confirmationsCount} akurat / ${rep.removalsCount} hoax`;
+      const reviewLabel = rep.status === "needs_review" ? "Perlu ditinjau · " : "";
+      score.textContent = `${reviewLabel}${rep.confirmationsCount} akurat / ${rep.removalsCount} hoaks`;
       box.appendChild(score);
       const popup = new maplibregl.Popup({ offset: 16 }).setDOMContent(box);
 
@@ -822,6 +823,12 @@ export function ParkingMap({
         .setLngLat([rep.lng, rep.lat])
         .setPopup(popup)
         .addTo(map);
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        marker.togglePopup();
+      });
+      // The button already turns Enter and Space into a click.
+      btn.addEventListener("keypress", (event) => event.stopPropagation());
       markersRef.current.push(marker);
     }
   }, [spots, reports, selectedSpotId]);

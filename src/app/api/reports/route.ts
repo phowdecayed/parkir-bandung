@@ -267,6 +267,7 @@ export async function PATCH(request: Request) {
       .from("sign_reports")
       .select("id, confirmations_count, removals_count")
       .eq("id", body.id)
+      .neq("status", "removed")
       .single();
 
     if (fetchError || !existing) {
@@ -282,7 +283,7 @@ export async function PATCH(request: Request) {
       (existing.removals_count ?? 0) + (body.action === "flag_troll" ? 1 : 0);
     const trust = computeReportTrust(nextConfirmations, nextRemovals);
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("sign_reports")
       .update({
         confirmations_count: nextConfirmations,
@@ -290,12 +291,21 @@ export async function PATCH(request: Request) {
         status: trust.status,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", body.id);
+      .eq("id", body.id)
+      .neq("status", "removed")
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       return NextResponse.json(
         { error: "Gagal memperbarui rating laporan." },
         { status: 500 },
+      );
+    }
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Laporan tidak ditemukan." },
+        { status: 404 },
       );
     }
 

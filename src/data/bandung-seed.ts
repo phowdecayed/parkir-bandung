@@ -1,5 +1,6 @@
 import type { ZonePolygonFeature } from "@/lib/geo";
 import { KOTA_BANDUNG_BOUNDARY } from "@/lib/geo";
+import type { ReportStatus } from "@/lib/upload-validation";
 
 export interface RestrictedCorridor {
   id: string;
@@ -27,7 +28,7 @@ export interface SignReportRecord {
   streetName: string;
   notes: string;
   photoUrl: string;
-  status: "pending" | "verified" | "removed";
+  status: ReportStatus;
   confirmationsCount: number;
   removalsCount: number;
   createdAt: string;

@@ -1,6 +1,7 @@
 import { cleanText } from "@/lib/text";
 import { BANDUNG_ZONES } from "@/data/bandung-seed";
 import { detectZoneAtPoint, isWithinBandungBounds } from "@/lib/geo";
+import type { ReportStatus } from "@/lib/upload-validation";
 import {
   OFF_STREET_TARIFFS_PERWAL_50_2026,
   ZONE_METADATA,
@@ -54,7 +55,7 @@ export interface ParkingReport {
   notes: string;
   confirmationsCount: number;
   removalsCount: number;
-  status: "pending" | "verified" | "removed";
+  status: ReportStatus;
   createdAt: string;
 }
 
@@ -272,13 +273,17 @@ const COMMUNITY_CATEGORY: Record<PlaceKind, ParkingCategory> = {
   informal: "osm_lot",
 };
 
-/** Laporan tempat baru yang tidak ditolak komunitas ditampilkan sebagai titik parkir di peta. */
+/** Laporan tempat baru yang masih publik ditampilkan sebagai titik parkir di peta. */
 export function communitySpotFromReport(r: ParkingReport): ParkingSpot | null {
   if (r.kind !== "new_place" || r.status === "removed" || !r.zoneId)
     return null;
   const paid = r.fee === "paid";
   const known = paid && (r.motorRate !== null || r.mobilRate !== null);
-  const verified = r.status === "verified";
+  const reportLabel = {
+    verified: "Dikonfirmasi komunitas",
+    pending: "Laporan warga, belum dikonfirmasi",
+    needs_review: "Laporan warga, perlu ditinjau",
+  }[r.status];
   return {
     id: `community-${r.id}`,
     name: r.name,
@@ -292,9 +297,7 @@ export function communitySpotFromReport(r: ParkingReport): ParkingSpot | null {
     mobilRateMin: r.mobilRate ?? 0,
     mobilRateMax: r.mobilRate ?? 0,
     isVerified: false,
-    legalBasis: verified
-      ? "Dikonfirmasi komunitas"
-      : "Laporan warga, belum dikonfirmasi",
+    legalBasis: reportLabel,
     notes: r.notes || undefined,
     source: "community",
     tariffKnown: known,
@@ -306,8 +309,8 @@ export function communitySpotFromReport(r: ParkingReport): ParkingSpot | null {
 export function nextReportStatus(
   confirmations: number,
   removals: number,
-): ParkingReport["status"] {
-  if (removals >= 3 && removals > confirmations) return "removed";
+): Exclude<ReportStatus, "removed"> {
+  if (removals >= 3 && removals > confirmations) return "needs_review";
   if (confirmations >= 3) return "verified";
   return "pending";
 }

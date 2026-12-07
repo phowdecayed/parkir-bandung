@@ -514,7 +514,11 @@ export function ParkingPanel({
                       }
                       className="shrink-0 text-xs font-medium"
                     >
-                      {trust.status === "verified" ? "Terpercaya" : "Perlu cek"}{" "}
+                      {{
+                        verified: "Terpercaya",
+                        needs_review: "Perlu ditinjau",
+                        pending: "Perlu cek",
+                      }[trust.status]}{" "}
                       ({trust.confidencePercent}%)
                     </Badge>
                   </div>

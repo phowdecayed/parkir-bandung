@@ -103,7 +103,7 @@ describe("Community Report Metadata Validation", () => {
     });
     expect(computeReportTrust(1, 4)).toEqual({
       trustScore: -3,
-      status: "removed",
+      status: "needs_review",
       confidencePercent: 20,
     });
   });

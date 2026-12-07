@@ -5,6 +5,8 @@ let failInsert = false;
 
 function table() {
   let filterId: string | null = null;
+  let excludedStatus: string | null = null;
+  const visibleRows = () => rows.filter((row) => row.status !== excludedStatus);
   const api = {
     insert: async (row: Record<string, unknown>) => {
       if (failInsert) return { error: { message: "boom" } };
@@ -12,37 +14,38 @@ function table() {
       return { error: null };
     },
     select: () => api,
-    neq: () => api,
+    neq: (_column: string, value: string) => {
+      excludedStatus = value;
+      return api;
+    },
     order: () => api,
-    limit: async () => ({ data: rows, error: null }),
+    limit: async () => ({ data: visibleRows(), error: null }),
     eq: (_c: string, v: string) => {
       filterId = v;
       return api;
     },
     single: async () => {
-      const row = rows.find((r) => r.id === filterId);
+      const row = visibleRows().find((r) => r.id === filterId);
       return row
         ? { data: row, error: null }
         : { data: null, error: { message: "none" } };
     },
     update: (patch: Record<string, unknown>) => {
       const u = {
-        eq: (_c: string, v: string) => {
-          const row = rows.find((r) => r.id === v);
-          if (row) Object.assign(row, patch);
+        eq: (_column: string, value: string) => {
+          filterId = value;
+          return u;
+        },
+        neq: (_column: string, value: string) => {
+          excludedStatus = value;
           return u;
         },
         select: () => u,
-        single: async () => ({
-          data: rows.find((r) => r.id === filterId) ?? null,
-          error: null,
-        }),
-      };
-      filterId = null;
-      const origEq = u.eq;
-      u.eq = (c: string, v: string) => {
-        filterId = v;
-        return origEq(c, v);
+        single: async () => {
+          const row = visibleRows().find((r) => r.id === filterId);
+          if (row) Object.assign(row, patch);
+          return { data: row ?? null, error: null };
+        },
       };
       return u;
     },
@@ -124,6 +127,31 @@ describe("/api/parking-reports dengan Supabase", () => {
         )
       ).status,
     ).toBe(404);
+  });
+
+  it("PATCH menandai laporan dengan tiga suara Hoaks untuk ditinjau", async () => {
+    const created = await (await POST(req("POST", valid, "4.4.4.5"))).json();
+    const id = created.report.id;
+    for (let i = 0; i < 2; i++) {
+      const response = await PATCH(req("PATCH", { id, vote: "remove" }));
+      expect((await response.json()).report.status).toBe("pending");
+    }
+    const response = await PATCH(req("PATCH", { id, vote: "remove" }));
+    expect((await response.json()).report.status).toBe("needs_review");
+    const publicFeed = await (await GET()).json();
+    expect(publicFeed.reports).toContainEqual(
+      expect.objectContaining({ id, status: "needs_review" }),
+    );
+  });
+
+  it("PATCH tidak mengaktifkan kembali laporan yang disembunyikan", async () => {
+    const created = await (await POST(req("POST", valid, "4.4.4.6"))).json();
+    rows[0].status = "removed";
+    const response = await PATCH(
+      req("PATCH", { id: created.report.id, vote: "confirm" }),
+    );
+    expect(response.status).toBe(404);
+    expect(rows[0].status).toBe("removed");
   });
 
   it("POST dibatasi 5 per jendela per IP", async () => {

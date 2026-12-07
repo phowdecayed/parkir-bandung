@@ -109,6 +109,7 @@ export async function PATCH(request: Request) {
     .from("parking_reports")
     .select(PARKING_REPORT_COLUMNS)
     .eq("id", body.id)
+    .neq("status", "removed")
     .single();
   if (readError || !existing) {
     return NextResponse.json(
@@ -130,6 +131,7 @@ export async function PATCH(request: Request) {
       status,
     })
     .eq("id", body.id)
+    .neq("status", "removed")
     .select(PARKING_REPORT_COLUMNS)
     .single();
   if (error || !updated) {

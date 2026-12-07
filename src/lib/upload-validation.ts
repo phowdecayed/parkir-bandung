@@ -23,18 +23,18 @@ export type SignType = (typeof SIGN_TYPES)[number];
 export const VEHICLE_SCOPES = ["semua", "motor", "mobil"] as const;
 export type VehicleScope = (typeof VEHICLE_SCOPES)[number];
 
-export type ReportStatus = "pending" | "verified" | "removed";
+export type ReportStatus = "pending" | "verified" | "needs_review" | "removed";
 
 export interface ReportTrustSummary {
   trustScore: number;
-  status: ReportStatus;
+  status: Exclude<ReportStatus, "removed">;
   confidencePercent: number;
 }
 
 /**
  * Computes anti-troll trust score & status from community upvotes/downvotes.
  * - Verified when upvotes >= 3 and net score >= 2
- * - Auto-hidden ('removed') when downvotes >= 3 and net score <= -2
+ * - Needs review when downvotes >= 3 and net score <= -2
  */
 export function computeReportTrust(
   confirmationsCount: number,
@@ -46,9 +46,9 @@ export function computeReportTrust(
   const trustScore = up - down;
   const confidencePercent = total === 0 ? 50 : Math.round((up / total) * 100);
 
-  let status: ReportStatus = "pending";
+  let status: ReportTrustSummary["status"] = "pending";
   if (down >= 3 && trustScore <= -2) {
-    status = "removed";
+    status = "needs_review";
   } else if (up >= 3 && trustScore >= 2) {
     status = "verified";
   }

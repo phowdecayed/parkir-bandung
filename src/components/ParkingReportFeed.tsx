@@ -83,7 +83,7 @@ export function ParkingReportFeed() {
             {r.notes && (
               <p className="text-xs text-muted-foreground">“{r.notes}”</p>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -106,6 +106,9 @@ export function ParkingReportFeed() {
               </Button>
               {r.status === "verified" && (
                 <Badge variant="secondary">Dikonfirmasi</Badge>
+              )}
+              {r.status === "needs_review" && (
+                <Badge variant="secondary">Perlu ditinjau</Badge>
               )}
             </div>
           </CardContent>
