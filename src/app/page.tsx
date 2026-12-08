@@ -565,6 +565,7 @@ export default function HomePage() {
         reports={visibleReports}
         destination={destination}
         selectedSpotId={selectedSpotId}
+        focusParking={preferredSpotId != null && selectedSpotId === preferredSpotId}
         nearbySpots={spotsForVehicle}
         onPickNearby={(id) => {
           if (!destination) return; // tanpa tujuan, ikon hanya menampilkan popup nama

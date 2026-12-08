@@ -50,6 +50,7 @@ interface ParkingMapProps {
   /** null = belum memilih tujuan (peta menampilkan seluruh kota). */
   destination: { lat: number; lng: number; name: string } | null;
   selectedSpotId: string | null;
+  focusParking: boolean;
   /** Semua parkir lain di sekitar (selain pin utama), digambar sebagai ikon kecil yang bisa diklik. */
   nearbySpots: ParkingSpot[];
   onPickNearby: (spotId: string) => void;
@@ -67,6 +68,8 @@ interface MobileMapInsets {
   height: number;
   width: number;
 }
+
+const PARKING_FADE_MS = 180;
 
 function readMobileMapInsets(canvas: HTMLElement, area: HTMLElement | null) {
   const available = area?.getBoundingClientRect();
@@ -180,6 +183,7 @@ export function ParkingMap({
   reports,
   destination,
   selectedSpotId,
+  focusParking,
   nearbySpots,
   onPickNearby,
   routeLegs,
@@ -192,19 +196,25 @@ export function ParkingMap({
 }: ParkingMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const parkingMarkersRef = useRef(new Map<string, {
+    marker: maplibregl.Marker;
+    button: HTMLButtonElement;
+  }>());
+  const nearbyPopupRef = useRef<maplibregl.Popup | null>(null);
   const destMarkerRef = useRef<maplibregl.Marker | null>(null);
   const originMarkerRef = useRef<maplibregl.Marker | null>(null);
   const onMapClickRef = useRef(onMapClick);
   const showZonesRef = useRef(showZones);
   const onSelectSpotRef = useRef(onSelectSpot);
   const onPickNearbyRef = useRef(onPickNearby);
+  const focusParkingRef = useRef(focusParking);
   const desktopPanelExpandedRef = useRef(desktopPanelExpanded);
   useEffect(() => {
     onMapClickRef.current = onMapClick;
     showZonesRef.current = showZones;
     onSelectSpotRef.current = onSelectSpot;
     onPickNearbyRef.current = onPickNearby;
+    focusParkingRef.current = focusParking;
     desktopPanelExpandedRef.current = desktopPanelExpanded;
   });
   const [mapReady, setMapReady] = useState(false);
@@ -247,6 +257,7 @@ export function ParkingMap({
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    const parkingMarkers = parkingMarkersRef.current;
 
     const map = new maplibregl.Map({
       container: containerRef.current,
@@ -599,6 +610,7 @@ export function ParkingMap({
         },
       });
       map.on("click", "nearby-parking", (e) => {
+        if (focusParkingRef.current) return;
         const props = e.features?.[0]?.properties;
         const id = props?.id as string | undefined;
         if (!id) return;
@@ -614,14 +626,15 @@ export function ParkingMap({
           note.textContent = String(props.note);
           box.appendChild(note);
         }
-        new maplibregl.Popup({ offset: 14, closeButton: false })
+        nearbyPopupRef.current?.remove();
+        nearbyPopupRef.current = new maplibregl.Popup({ offset: 14, closeButton: false })
           .setLngLat(geom.coordinates as [number, number])
           .setDOMContent(box)
           .addTo(map);
         onPickNearbyRef.current(id);
       });
       map.on("mouseenter", "nearby-parking", () => {
-        map.getCanvas().style.cursor = "pointer";
+        if (!focusParkingRef.current) map.getCanvas().style.cursor = "pointer";
       });
       map.on("mouseleave", "nearby-parking", () => {
         map.getCanvas().style.cursor = "";
@@ -634,6 +647,7 @@ export function ParkingMap({
     map.on("click", (e: maplibregl.MapMouseEvent) => {
       // Klik pada ikon parkir sekitar ditangani layer-nya, bukan memindahkan tujuan.
       if (
+        !focusParkingRef.current &&
         map.getLayer("nearby-parking") &&
         map.queryRenderedFeatures(e.point, { layers: ["nearby-parking"] })
           .length > 0
@@ -646,6 +660,7 @@ export function ParkingMap({
     mapRef.current = map;
 
     return () => {
+      parkingMarkers.clear();
       map.remove();
       mapRef.current = null;
       setMapReady(false);
@@ -802,51 +817,84 @@ export function ParkingMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || !mapReady) return;
 
-    for (const marker of markersRef.current) {
-      marker.remove();
+    const markers = parkingMarkersRef.current;
+    const spotIds = new Set(spots.map((spot) => spot.id));
+    for (const [id, { marker }] of markers) {
+      if (!spotIds.has(id)) {
+        marker.remove();
+        markers.delete(id);
+      }
     }
-    markersRef.current = [];
 
     for (const spot of spots) {
       const isSelected = spot.id === selectedSpotId;
+      const isHidden = focusParking && !isSelected;
       const isOffStreet =
         !spot.category.startsWith("on_street") &&
         spot.category !== "osm_street";
+      const motorOnly = spot.vehicles?.length === 1 && spot.vehicles[0] === "motor";
 
-      // Outer wrapper owned by MapLibre for translate(); inner button handles scale safely
-      const wrapper = document.createElement("div");
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `transition-transform cursor-pointer ${
-        isSelected ? "scale-115" : "hover:scale-110"
-      }`;
-      btn.innerHTML = buildParkingMarkerHtml(
-        isOffStreet,
-        isSelected,
-        spot.vehicles?.length === 1 && spot.vehicles[0] === "motor",
-      );
-      btn.title = spot.name;
-      btn.setAttribute(
-        "aria-label",
-        `Parkir ${spot.vehicles?.length === 1 && spot.vehicles[0] === "motor" ? "motor " : ""}${spot.name}`,
-      );
-      btn.setAttribute("aria-pressed", String(isSelected));
-      btn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        onSelectSpotRef.current(spot.id);
-      });
-      wrapper.appendChild(btn);
+      // Keep the same element across route changes so its opacity can transition.
+      let entry = markers.get(spot.id);
+      if (!entry) {
+        const wrapper = document.createElement("div");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onSelectSpotRef.current(spot.id);
+        });
+        wrapper.appendChild(button);
+        const marker = new maplibregl.Marker({ element: wrapper, anchor: "bottom" })
+          .setLngLat([spot.lng, spot.lat])
+          .addTo(map);
+        entry = { marker, button };
+        markers.set(spot.id, entry);
+      }
 
-      const marker = new maplibregl.Marker({
-        element: wrapper,
-        anchor: "bottom",
-      })
-        .setLngLat([spot.lng, spot.lat])
-        .addTo(map);
-      markersRef.current.push(marker);
+      const { marker, button } = entry;
+      const position = marker.getLngLat();
+      if (position.lat !== spot.lat || position.lng !== spot.lng) {
+        marker.setLngLat([spot.lng, spot.lat]);
+      }
+      marker.getElement().inert = isHidden;
+      button.className = `cursor-pointer transition-[opacity,visibility,transform] duration-[180ms] motion-reduce:transition-none ${
+        isHidden ? "invisible opacity-0" : "visible opacity-100"
+      } ${isSelected ? "scale-115" : "hover:scale-110"}`;
+      button.innerHTML = buildParkingMarkerHtml(isOffStreet, isSelected, motorOnly);
+      button.title = spot.name;
+      button.setAttribute("aria-label", `Parkir ${motorOnly ? "motor " : ""}${spot.name}`);
+      button.setAttribute("aria-pressed", String(isSelected));
     }
+  }, [spots, selectedSpotId, focusParking, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getLayer("nearby-parking")) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updateOpacity = () => {
+      map.setPaintProperty("nearby-parking", "icon-opacity-transition", {
+        duration: reducedMotion.matches ? 0 : PARKING_FADE_MS,
+        delay: 0,
+      });
+      map.setPaintProperty("nearby-parking", "icon-opacity", focusParking ? 0 : 1);
+    };
+    updateOpacity();
+    if (focusParking) {
+      nearbyPopupRef.current?.remove();
+      map.getCanvas().style.cursor = "";
+    }
+    reducedMotion.addEventListener("change", updateOpacity);
+    return () => reducedMotion.removeEventListener("change", updateOpacity);
+  }, [focusParking, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const markers: maplibregl.Marker[] = [];
 
     for (const rep of reports) {
       const wrapper = document.createElement("div");
@@ -903,9 +951,10 @@ export function ParkingMap({
       });
       // The button already turns Enter and Space into a click.
       btn.addEventListener("keypress", (event) => event.stopPropagation());
-      markersRef.current.push(marker);
+      markers.push(marker);
     }
-  }, [spots, reports, selectedSpotId]);
+    return () => markers.forEach((marker) => marker.remove());
+  }, [reports, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
