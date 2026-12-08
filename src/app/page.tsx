@@ -42,17 +42,14 @@ import {
 import {
   detectZoneAtPoint,
   findNearestParkingSpots,
-  isWalkingDetour,
   haversineMeters,
+  PARKING_ROUTE_CANDIDATE_LIMIT,
+  rankParkingByWalkingDistance,
 } from "@/lib/geo";
 import type { VehicleType } from "@/lib/regulations";
 import { computeReportTrust } from "@/lib/upload-validation";
 
-type SpotMetrics = Record<
-  string,
-  { distanceMeters: number; durationMinutes: number }
->;
-const EMPTY_METRICS: SpotMetrics = {};
+const PARKING_RESULT_LIMIT = 6;
 
 interface RouteApiData {
   source?: "osrm" | "fallback";
@@ -118,13 +115,10 @@ export default function HomePage() {
   const [geoError, setGeoError] = useState<string | null>(null);
   const [walkResult, setWalkResult] = useState<LegResult | null>(null);
   const [driveResult, setDriveResult] = useState<LegResult | null>(null);
-  const [osmMetrics, setOsmMetrics] = useState<{
-    key: string;
-    bySpot: SpotMetrics;
-  }>({
-    key: "",
-    bySpot: EMPTY_METRICS,
-  });
+  const [walkingDistances, setWalkingDistances] = useState<{
+    query: string;
+    distances: (number | null)[];
+  } | null>(null);
   const [showZones, setShowZones] = useState(false);
   const [desktopPanelExpanded, setDesktopPanelExpanded] = useState(true);
   const [mobileExpanded, setMobileExpanded] = useState(true);
@@ -171,13 +165,11 @@ export default function HomePage() {
   function handleClearDestination() {
     setDestination(null);
     setPreferredSpotId(undefined);
-    setPinned(null);
   }
 
   function handleSelectDestination(next: Destination) {
     setDestination(next);
     setPreferredSpotId(undefined);
-    setPinned(null);
     setMobileExpanded(true);
     setEditingMobileTrip(false);
   }
@@ -275,78 +267,95 @@ export default function HomePage() {
     [allSpots, vehicle, kindFilter],
   );
 
-  // Parkir yang dipilih langsung dari ikon peta tetapi tidak termasuk 6 terdekat.
-  const [pinned, setPinned] = useState<{ destKey: string; id: string } | null>(
-    null,
+  const nearbyCandidates = useMemo(
+    () =>
+      destination
+        ? findNearestParkingSpots(
+            destination.lat,
+            destination.lng,
+            spotsForVehicle,
+            2500,
+            PARKING_ROUTE_CANDIDATE_LIMIT,
+          )
+        : [],
+    [destination, spotsForVehicle],
   );
 
-  const nearestSpots = useMemo(() => {
-    if (!destination) return [];
-    const base = findNearestParkingSpots(
-      destination.lat,
-      destination.lng,
-      spotsForVehicle,
-      2500,
-      6,
-    );
-    const dk = `${destination.lat},${destination.lng}`;
+  const parkingCandidates = useMemo(() => {
     if (
-      pinned &&
-      pinned.destKey === dk &&
-      !base.some((b) => b.id === pinned.id)
+      !destination ||
+      !preferredSpotId ||
+      nearbyCandidates.some((spot) => spot.id === preferredSpotId)
     ) {
-      const extra = findNearestParkingSpots(
-        destination.lat,
-        destination.lng,
-        spotsForVehicle.filter((s) => s.id === pinned.id),
-        Infinity,
-        1,
-      );
-      if (extra.length > 0) return [extra[0], ...base].slice(0, 6);
+      return nearbyCandidates;
     }
-    return base;
-  }, [destination, spotsForVehicle, pinned]);
+
+    const picked = spotsForVehicle.find((spot) => spot.id === preferredSpotId);
+    if (!picked) return nearbyCandidates;
+
+    return [
+      ...nearbyCandidates,
+      ...findNearestParkingSpots(destination.lat, destination.lng, [picked], Infinity, 1),
+    ];
+  }, [destination, nearbyCandidates, preferredSpotId, spotsForVehicle]);
+
+  const walkingQuery = useMemo(() => {
+    if (!destination || parkingCandidates.length === 0) return "";
+    const params = new URLSearchParams({ to: `${destination.lng},${destination.lat}` });
+    for (const spot of parkingCandidates) {
+      params.append("from", `${spot.lng},${spot.lat}`);
+    }
+    return params.toString();
+  }, [destination, parkingCandidates]);
 
   useEffect(() => {
-    let cancelled = false;
-    if (!destination) return;
-    const metricsKey = `${destination.lat},${destination.lng}`;
+    if (!walkingQuery) return;
+    const controller = new AbortController();
 
-    Promise.all(
-      nearestSpots.map(async (spot) => {
-        // Jarak jalan kaki dari parkir ke tujuan (urutan "terdekat" mengikuti ini)
-        const data = await fetchLeg(spot, destination, "foot");
-        return data ? ([spot.id, data] as const) : null;
-      }),
-    ).then((entries) => {
-      if (cancelled) return;
-      const next: SpotMetrics = {};
-      for (const entry of entries) {
-        if (entry) {
-          next[entry[0]] = entry[1];
+    async function loadWalkingDistances() {
+      let distances: (number | null)[] = [];
+      try {
+        const response = await fetch(`/api/route/walking-distances?${walkingQuery}`, {
+          signal: controller.signal,
+        });
+        if (response.ok) {
+          const data: { distances: (number | null)[] } = await response.json();
+          distances = data.distances;
         }
+      } catch {
+        // Distance estimates are shown when the matrix request fails.
       }
-      setOsmMetrics({ key: metricsKey, bySpot: next });
-    });
+      if (!controller.signal.aborted) {
+        setWalkingDistances({ query: walkingQuery, distances });
+      }
+    }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [destination, nearestSpots]);
+    void loadWalkingDistances();
+    return () => controller.abort();
+  }, [walkingQuery]);
 
   const destKey = destination
     ? `${destination.lat},${destination.lng}`
     : "none";
-  const osmMetricsBySpot =
-    osmMetrics.key === destKey ? osmMetrics.bySpot : EMPTY_METRICS;
-  const metricsLoading = nearestSpots.length > 0 && osmMetrics.key !== destKey;
-
+  const currentDistances =
+    walkingDistances?.query === walkingQuery ? walkingDistances.distances : null;
+  const metricsLoading = Boolean(walkingQuery) && currentDistances === null;
+  const rankedSpots = useMemo(
+    () => rankParkingByWalkingDistance(parkingCandidates, currentDistances ?? []),
+    [parkingCandidates, currentDistances],
+  );
+  const pickedSpot = rankedSpots.find((spot) => spot.id === preferredSpotId);
+  const displaySpots = useMemo(() => {
+    const spots = rankedSpots.slice(0, PARKING_RESULT_LIMIT);
+    if (pickedSpot && !spots.includes(pickedSpot)) {
+      spots[PARKING_RESULT_LIMIT - 1] = pickedSpot;
+    }
+    return spots;
+  }, [rankedSpots, pickedSpot]);
   const selectedSpot =
     preferredSpotId === null
       ? null
-      : (nearestSpots.find((spot) => spot.id === preferredSpotId) ??
-        nearestSpots[0] ??
-        null);
+      : (pickedSpot ?? (metricsLoading ? null : displaySpots[0]) ?? null);
   const selectedSpotId = selectedSpot?.id ?? null;
   const originKey = origin ? `${origin.lat},${origin.lng}` : null;
   const walkKey = selectedSpotId ? `${destKey}|${selectedSpotId}|foot` : null;
@@ -376,29 +385,6 @@ export default function HomePage() {
         : ([walk.route, drive.route].filter(Boolean) as ActiveMapRoute[]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [routeLoading, walkResult, driveResult, walkKey, driveKey],
-  );
-
-  const displaySpots = useMemo(
-    () =>
-      nearestSpots
-        .map((spot) => {
-          const osm = osmMetricsBySpot[spot.id];
-          return osm
-            ? {
-                ...spot,
-                distanceMeters: osm.distanceMeters,
-                walkingMinutes: osm.durationMinutes,
-                detourFromMeters: isWalkingDetour(
-                  spot.distanceMeters,
-                  osm.distanceMeters,
-                )
-                  ? spot.distanceMeters
-                  : undefined,
-              }
-            : spot;
-        })
-        .sort((a, b) => a.distanceMeters - b.distanceMeters),
-    [nearestSpots, osmMetricsBySpot],
   );
 
   const routeSlot = selectedSpot ? (
@@ -442,7 +428,7 @@ export default function HomePage() {
   // Kaki jalan kaki: parkir -> tujuan
   useEffect(() => {
     if (!selectedSpotId || !destination) return;
-    const spot = nearestSpots.find((s) => s.id === selectedSpotId);
+    const spot = parkingCandidates.find((s) => s.id === selectedSpotId);
     if (!spot) return;
     let cancelled = false;
     const key = `${destination.lat},${destination.lng}|${selectedSpotId}|foot`;
@@ -464,12 +450,12 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedSpotId, destination, nearestSpots]);
+  }, [selectedSpotId, destination, parkingCandidates]);
 
   // Kaki berkendara: lokasi pengguna -> parkir (hanya parkir terpilih, hanya bila lokasi aktif)
   useEffect(() => {
     if (!selectedSpotId || !origin) return;
-    const spot = nearestSpots.find((s) => s.id === selectedSpotId);
+    const spot = parkingCandidates.find((s) => s.id === selectedSpotId);
     if (!spot) return;
     let cancelled = false;
     const key = `${origin.lat},${origin.lng}|${selectedSpotId}|driving`;
@@ -491,7 +477,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedSpotId, origin, nearestSpots]);
+  }, [selectedSpotId, origin, parkingCandidates]);
 
   const visibleReports = useMemo(
     () =>
@@ -569,7 +555,6 @@ export default function HomePage() {
         nearbySpots={spotsForVehicle}
         onPickNearby={(id) => {
           if (!destination) return; // tanpa tujuan, ikon hanya menampilkan popup nama
-          setPinned({ destKey: `${destination.lat},${destination.lng}`, id });
           setPreferredSpotId(id);
           setMobileExpanded(true);
         }}

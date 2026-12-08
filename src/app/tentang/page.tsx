@@ -23,6 +23,7 @@ import {
   PARKING_DATA_UPDATED_LABEL,
   REPO_URL,
 } from "@/data/data-meta";
+import { KEPWAL_155_2023_URL } from "@/lib/regulations";
 
 export const metadata: Metadata = {
   title: "Tentang, sumber data, dan privasi | Parkir Bandung",
@@ -42,9 +43,10 @@ const DATA_SOURCES = [
   {
     icon: Receipt,
     title: "Tarif parkir",
-    badge: "Perda 2/2025 & Perwal 50/2026",
+    badge: "Tarif acuan",
+    source: KEPWAL_155_2023_URL,
     description:
-      "Mengacu pada Perda Kota Bandung 2/2025 (tepi jalan per zona) dan Perwal 50/2026 (gedung dan pelataran). Angka pada titik OSM hanya acuan; tarif khusus simpul transportasi, pendidikan, kesehatan, valet, dan VIP belum dimuat.",
+      "Tarif tepi jalan mengikuti Perda 2/2025. Tarif motor dan mobil di gedung dan pelataran mengikuti Kepwal 551/Kep.155-Dishub/2023 hingga 25 Desember 2026, lalu beralih ke Perwal 50/2026 mulai 26 Desember 2026 pukul 00.00 WIB. Angka pada titik OSM merupakan acuan, termasuk untuk fasilitas pendidikan, kesehatan, dan simpul transportasi.",
   },
   {
     icon: Layers,
@@ -145,6 +147,11 @@ export default function TentangPage() {
                   </CardHeader>
                   <CardContent className="text-sm leading-relaxed text-muted-foreground">
                     {item.description}
+                    {"source" in item && (
+                      <a href={item.source} className="mt-2 block font-medium text-primary underline">
+                        Lampiran tarif Kepwal 155/2023
+                      </a>
+                    )}
                   </CardContent>
                 </Card>
               );

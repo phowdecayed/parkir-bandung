@@ -11,6 +11,7 @@ import {
   haversineMeters,
   isWalkingDetour,
   isWithinBandungBounds,
+  rankParkingByWalkingDistance,
 } from "../geo";
 import { BANDUNG_ZONES } from "../../data/bandung-seed";
 import { ALL_PARKING_SPOTS } from "../../data/osm-spots";
@@ -89,5 +90,32 @@ describe("isWalkingDetour", () => {
     expect(isWalkingDetour(100, 1045)).toBe(true);
     expect(isWalkingDetour(300, 420)).toBe(false);
     expect(isWalkingDetour(50, 140)).toBe(false);
+  });
+});
+
+describe("rankParkingByWalkingDistance", () => {
+  const candidates = Array.from({ length: 8 }, (_, index) => ({
+    ...ALL_PARKING_SPOTS[0],
+    id: String(index),
+    distanceMeters: 100 + 10 * index,
+    walkingMinutes: 2,
+  }));
+
+  it("promotes a candidate beyond the first six and ranks missing routes last", () => {
+    const ranked = rankParkingByWalkingDistance(
+      candidates,
+      [null, 600, 450, 400, 350, 340, 240, 400],
+    );
+
+    expect(ranked[0]).toMatchObject({ id: "6", distanceMeters: 240, estimatedWalk: false });
+    expect(ranked.find((spot) => spot.id === "1")?.detourFromMeters).toBe(110);
+    expect(ranked.at(-1)).toMatchObject({ id: "0", distanceMeters: 135, estimatedWalk: true });
+  });
+
+  it("keeps the estimated list usable when every route is unavailable", () => {
+    const ranked = rankParkingByWalkingDistance(candidates, []);
+
+    expect(ranked.every((spot) => spot.estimatedWalk)).toBe(true);
+    expect(ranked.map((spot) => spot.id)).toEqual(candidates.map((spot) => spot.id));
   });
 });

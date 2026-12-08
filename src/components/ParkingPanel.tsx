@@ -26,21 +26,23 @@ import type { SignReportRecord } from "@/data/bandung-seed";
 import {
   FACILITY_GROUP_LABEL,
   PLACE_KIND_SHORT,
+  referenceTariff,
   spotFacilityGroup,
   spotPlaceKind,
   type PlaceKind,
 } from "@/lib/parking-reports";
 import { computeReportTrust } from "@/lib/upload-validation";
 import {
+  formatHourlyTariff,
   formatRupiah,
   formatTariffRange,
   getOnStreetZoneTariff,
-  OFF_STREET_TARIFFS_PERWAL_50_2026,
   TOWING_FEES_PERDA_12_2024,
   ZONE_METADATA,
   type VehicleType,
   type ZoneId,
 } from "@/lib/regulations";
+import { useOffStreetTariffSchedule } from "@/lib/use-off-street-tariff-schedule";
 
 interface ParkingPanelProps {
   destinationName: string;
@@ -99,7 +101,8 @@ export function ParkingPanel({
 }: ParkingPanelProps) {
   const zoneInfo = zoneId ? ZONE_METADATA[zoneId] : null;
   const towFee = TOWING_FEES_PERDA_12_2024[vehicle].tow;
-  const offStreetRange = OFF_STREET_TARIFFS_PERWAL_50_2026[vehicle];
+  const tariffSchedule = useOffStreetTariffSchedule();
+  const offStreetRate = tariffSchedule.general[vehicle];
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -185,10 +188,10 @@ export function ParkingPanel({
                 </div>
                 <div className="flex flex-col border-l pl-3">
                   <span className="text-xs text-muted-foreground">
-                    Gedung/Mal (Perwal 50/2026)
+                    Gedung/Mal ({tariffSchedule.label})
                   </span>
                   <span className="font-bold text-primary">
-                    {formatTariffRange(offStreetRange.min, offStreetRange.max)}
+                    {formatHourlyTariff(offStreetRate)}
                   </span>
                 </div>
               </div>
@@ -223,10 +226,14 @@ export function ParkingPanel({
             className="flex items-center gap-1 text-xs text-muted-foreground"
             aria-live="polite"
           >
-            {metricsLoading && <Loader2 className="size-3 animate-spin" />}
+            {metricsLoading && <Loader2 aria-hidden="true" className="size-3 animate-spin" />}
             {metricsLoading
-              ? "Menghitung jarak ke tujuan…"
-              : "Urut jalan kaki ke tujuan"}
+              ? "Menghitung rute jalan kaki…"
+              : spots.length > 0 && (
+                spots.some((spot) => !spot.estimatedWalk)
+                  ? "Urut jarak jalan kaki"
+                  : "Rute jalan kaki tidak tersedia"
+              )}
           </span>
         </div>
       )}
@@ -271,24 +278,23 @@ export function ParkingPanel({
           {spots.map((spot) => {
             const isSelected = spot.id === selectedSpotId;
             const isOsm = spot.source === "osm" || spot.source === "community";
-            const rateText =
-              spot.tariffKnown === false
-                ? spot.isFree
-                  ? "Gratis"
-                  : `Acuan ${
-                      vehicle === "motor"
-                        ? formatTariffRange(
-                            spot.motorRateMin,
-                            spot.motorRateMax,
-                          )
-                        : formatTariffRange(
-                            spot.mobilRateMin,
-                            spot.mobilRateMax,
-                          )
-                    }`
-                : vehicle === "motor"
-                  ? formatTariffRange(spot.motorRateMin, spot.motorRateMax)
-                  : formatTariffRange(spot.mobilRateMin, spot.mobilRateMax);
+            const placeKind = spotPlaceKind(spot);
+            const facilityGroup = spotFacilityGroup(spot);
+            const reference = spot.tariffKnown === false && !spot.isFree
+              ? referenceTariff(spot.zoneId, placeKind, vehicle, {
+                  name: spot.name,
+                  schedule: tariffSchedule,
+                })
+              : null;
+            const rateText = spot.isFree
+              ? "Gratis"
+              : reference
+                ? `Acuan ${formatHourlyTariff(reference)}`
+                : spot.tariffKnown === false
+                  ? "Tarif belum diketahui"
+                  : vehicle === "motor"
+                    ? formatTariffRange(spot.motorRateMin, spot.motorRateMax)
+                    : formatTariffRange(spot.mobilRateMin, spot.mobilRateMax);
             const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`;
 
             return (
@@ -320,18 +326,19 @@ export function ParkingPanel({
                         Sumber: {spotSourceLabel(spot.source)}
                       </p>
                     </div>
-                    <Badge
-                      variant="secondary"
-                      className={`shrink-0 gap-1 font-medium ${metricsLoading ? "animate-pulse opacity-70" : ""}`}
-                    >
-                      <Footprints className="size-3" />
-                      {metricsLoading ? "±" : ""}
-                      {spot.walkingMinutes} mnt (
-                      {spot.distanceMeters >= 1000
-                        ? `${(spot.distanceMeters / 1000).toFixed(1)} km`
-                        : `${spot.distanceMeters} m`}
-                      )
-                    </Badge>
+                    <div className="shrink-0 text-right">
+                      <Badge variant="secondary" className="gap-1 font-medium">
+                        <Footprints aria-hidden="true" className="size-3" />
+                        {spot.walkingMinutes} mnt (
+                        {spot.distanceMeters >= 1000
+                          ? `${(spot.distanceMeters / 1000).toFixed(1)} km`
+                          : `${spot.distanceMeters} m`}
+                        )
+                      </Badge>
+                      {spot.estimatedWalk && (
+                        <p className="text-xs text-muted-foreground">Estimasi</p>
+                      )}
+                    </div>
                   </div>
                   {spot.source === "dishub" && (
                     <div className="space-y-0.5 text-xs text-muted-foreground">
@@ -351,11 +358,11 @@ export function ParkingPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="outline" className="font-normal">
-                        {PLACE_KIND_SHORT[spotPlaceKind(spot)]}
+                        {PLACE_KIND_SHORT[placeKind]}
                       </Badge>
-                      {spotFacilityGroup(spot) && (
+                      {facilityGroup && (
                         <Badge variant="secondary" className="font-normal">
-                          {FACILITY_GROUP_LABEL[spotFacilityGroup(spot)!]}
+                          {FACILITY_GROUP_LABEL[facilityGroup]}
                         </Badge>
                       )}
                       <span

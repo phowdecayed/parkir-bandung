@@ -24,7 +24,8 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ParkingSpot } from "@/lib/geo";
 import { isWithinBandungBounds } from "@/lib/geo";
-import { ZONE_METADATA, formatRupiah } from "@/lib/regulations";
+import { ZONE_METADATA, formatHourlyTariff } from "@/lib/regulations";
+import { useOffStreetTariffSchedule } from "@/lib/use-off-street-tariff-schedule";
 import {
   FEE_LABEL,
   PLACE_KIND_LABEL,
@@ -126,15 +127,21 @@ function ReportForm({
   );
   const motorN = motorRate === "" ? null : Number(motorRate);
   const mobilN = mobilRate === "" ? null : Number(mobilRate);
-  const verdict = evaluateTariff({
-    zoneId,
-    placeKind,
-    fee,
-    motorRate: fee === "paid" ? motorN : null,
-    mobilRate: fee === "paid" ? mobilN : null,
-  });
-  const refMotor = referenceTariff(zoneId, placeKind, "motor");
-  const refMobil = referenceTariff(zoneId, placeKind, "mobil");
+  const tariffSchedule = useOffStreetTariffSchedule();
+  const verdict = evaluateTariff(
+    {
+      name,
+      zoneId,
+      placeKind,
+      fee,
+      motorRate: fee === "paid" ? motorN : null,
+      mobilRate: fee === "paid" ? mobilN : null,
+    },
+    tariffSchedule,
+  );
+  const tariffContext = { name, schedule: tariffSchedule };
+  const refMotor = referenceTariff(zoneId, placeKind, "motor", tariffContext);
+  const refMobil = referenceTariff(zoneId, placeKind, "mobil", tariffContext);
 
   function useGps() {
     if (!navigator.geolocation)
@@ -266,7 +273,7 @@ function ReportForm({
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1">
             <label htmlFor="pk-motor" className="text-xs font-medium">
-              {isTariff ? "Tarif motor ditagih /jam" : "Tarif motor /jam"}
+              Tarif motor jam pertama
             </label>
             <Input
               id="pk-motor"
@@ -278,7 +285,7 @@ function ReportForm({
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="pk-mobil" className="text-xs font-medium">
-              {isTariff ? "Tarif mobil ditagih /jam" : "Tarif mobil /jam"}
+              Tarif mobil jam pertama
             </label>
             <Input
               id="pk-mobil"
@@ -336,22 +343,12 @@ function ReportForm({
             <Badge variant="destructive">Di luar Kota Bandung</Badge>
           )}
         </div>
-        {inCity && zoneId && fee === "paid" && (
-          <p className="text-muted-foreground">
-            Acuan {refMotor?.basis ?? "—"}: motor{" "}
-            {refMotor
-              ? refMotor.min === refMotor.max
-                ? formatRupiah(refMotor.min)
-                : `${formatRupiah(refMotor.min)}–${formatRupiah(refMotor.max)}`
-              : "tidak ada"}
-            , mobil{" "}
-            {refMobil
-              ? refMobil.min === refMobil.max
-                ? formatRupiah(refMobil.min)
-                : `${formatRupiah(refMobil.min)}–${formatRupiah(refMobil.max)}`
-              : "tidak ada"}{" "}
-            per jam.
-          </p>
+        {inCity && fee === "paid" && refMotor && refMobil && (
+          <div className="space-y-0.5 text-muted-foreground">
+            <p>Acuan {refMotor.basis}</p>
+            <p>Motor {formatHourlyTariff(refMotor)}</p>
+            <p>Mobil {formatHourlyTariff(refMobil)}</p>
+          </div>
         )}
         {inCity && fee === "paid" && (motorN !== null || mobilN !== null) && (
           <p

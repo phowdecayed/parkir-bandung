@@ -53,6 +53,7 @@ export interface ParkingSpot {
 export interface ParkingSpotWithDistance extends ParkingSpot {
   distanceMeters: number;
   walkingMinutes: number;
+  estimatedWalk?: boolean;
   /** Jarak garis lurus (m) bila jarak jalan kaki dari rute jauh lebih panjang (jalan memutar). */
   detourFromMeters?: number;
 }
@@ -223,4 +224,33 @@ export function isWalkingDetour(
   routeMeters: number,
 ): boolean {
   return routeMeters > straightMeters * 2 && routeMeters - straightMeters > 200;
+}
+
+export const PARKING_ROUTE_CANDIDATE_LIMIT = 16;
+
+export function rankParkingByWalkingDistance(
+  candidates: ParkingSpotWithDistance[],
+  routeDistances: readonly (number | null)[],
+): ParkingSpotWithDistance[] {
+  return candidates
+    .map((spot, index) => {
+      const routeDistance = routeDistances[index];
+      const estimatedWalk = routeDistance == null;
+      const distanceMeters = routeDistance ?? Math.round(spot.distanceMeters * 1.35);
+      return {
+        ...spot,
+        distanceMeters,
+        walkingMinutes: estimateWalkingMinutes(distanceMeters),
+        estimatedWalk,
+        detourFromMeters:
+          !estimatedWalk && isWalkingDetour(spot.distanceMeters, distanceMeters)
+            ? spot.distanceMeters
+            : undefined,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(a.estimatedWalk) - Number(b.estimatedWalk) ||
+        a.distanceMeters - b.distanceMeters,
+    );
 }

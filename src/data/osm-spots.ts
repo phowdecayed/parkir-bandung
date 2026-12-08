@@ -1,9 +1,6 @@
 import type { ParkingSpot } from "@/lib/geo";
 import { detectZoneAtPoint } from "@/lib/geo";
-import {
-  OFF_STREET_TARIFFS_PERWAL_50_2026,
-  ZONE_METADATA,
-} from "@/lib/regulations";
+import { ZONE_METADATA } from "@/lib/regulations";
 import { BANDUNG_ZONES } from "@/data/bandung-seed";
 import osmRaw from "@/data/osm-parking.json";
 import { isSmallBusinessLot } from "@/lib/osm-filter";
@@ -11,8 +8,8 @@ import { isSmallBusinessLot } from "@/lib/osm-filter";
 /**
  * Tempat parkir dari OpenStreetMap (© OpenStreetMap contributors, ODbL),
  * dibangun lewat scripts/build-osm-parking.py. Tarif TIDAK diketahui dari OSM, jadi
- * isVerified=false dan tariffKnown=false. Angka tarif yang terpasang hanyalah ACUAN dari
- * Perda 2/2025 (tepi jalan, per zona) atau Perwal 50/2026 (gedung/pelataran); fee=no = "Gratis".
+ * isVerified=false dan tariffKnown=false. Panel memilih acuan sesuai jenis
+ * fasilitas dan tanggal berlaku. Hanya fee=no ditampilkan sebagai "Gratis".
  * Parkir "mobil" hanya melayani motor bila OSM menandainya; motorcycle_parking hanya motor.
  */
 interface OsmRow {
@@ -47,14 +44,9 @@ function toSpot(row: OsmRow): ParkingSpot | null {
   const isMotor = row.k === "motor";
   const isBuilding = row.t === "multi-storey" || row.t === "underground";
   const isStreet = row.t === "street_side" || row.t === "lane";
-  const off = OFF_STREET_TARIFFS_PERWAL_50_2026;
   const zoneRef = ZONE_METADATA[zone.id];
-  const motorRate = isStreet
-    ? { min: zoneRef.motorRatePerHour, max: zoneRef.motorRatePerHour }
-    : off.motor;
-  const mobilRate = isStreet
-    ? { min: zoneRef.mobilRatePerHour, max: zoneRef.mobilRatePerHour }
-    : off.mobil;
+  const motorRate = isStreet ? zoneRef.motorRatePerHour : 0;
+  const mobilRate = isStreet ? zoneRef.mobilRatePerHour : 0;
   const baseName = isMotor ? "Parkir motor" : "Area parkir";
   const fallbackName = row.near
     ? `${baseName} dekat ${row.near}`
@@ -69,10 +61,10 @@ function toSpot(row: OsmRow): ParkingSpot | null {
       row.s || `Zona ${ZONE_METADATA[zone.id].shortName} · data OpenStreetMap`,
     lat: row.lat,
     lng: row.lng,
-    motorRateMin: motorRate.min,
-    motorRateMax: motorRate.max,
-    mobilRateMin: mobilRate.min,
-    mobilRateMax: mobilRate.max,
+    motorRateMin: motorRate,
+    motorRateMax: motorRate,
+    mobilRateMin: mobilRate,
+    mobilRateMax: mobilRate,
     isVerified: false,
     legalBasis: "OpenStreetMap (belum diverifikasi)",
     source: "osm",

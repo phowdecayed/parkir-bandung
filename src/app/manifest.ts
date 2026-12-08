@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Parkir Bandung — Peta Parkir & Rambu",
     short_name: "Parkir Bandung",
     description:
-      "Cari parkir resmi terdekat di Kota Bandung, cek tarif zona Perda 2/2025 & Perwal 50/2026, dan lihat laporan rambu warga.",
+      "Cari parkir resmi terdekat di Kota Bandung, cek tarif parkir yang berlaku, dan lihat laporan rambu warga.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

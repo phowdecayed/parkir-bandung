@@ -66,6 +66,56 @@ export const OFF_STREET_TARIFFS_PERWAL_50_2026 = {
   valet: { min: 50000, max: 100000 },
 } as const;
 
+export interface TariffRange {
+  min: number;
+  max: number;
+}
+
+export interface HourlyTariff extends TariffRange {
+  nextHour?: TariffRange;
+}
+
+export interface OffStreetTariffSchedule {
+  label: string;
+  basis: string;
+  general: Record<VehicleType, HourlyTariff>;
+  specialFacility: Record<VehicleType, HourlyTariff>;
+}
+
+export const PERWAL_50_2026_EFFECTIVE_AT = Date.parse("2026-12-26T00:00:00+07:00");
+export const KEPWAL_155_2023_URL =
+  "https://jdih.bandung.go.id/index.php/media/38b480da-b764-4d52-9f9b-1c95e11d96fc#page=6";
+
+// Lampiran Kepwal 551/Kep.155-Dishub/2023, tarif roda 2 dan roda 4.
+const LEGACY_OFF_STREET_SCHEDULE: OffStreetTariffSchedule = {
+  label: "Kepwal 155/2023",
+  basis: "Kepwal Kota Bandung No. 551/Kep.155-Dishub/2023",
+  general: {
+    motor: { min: 1500, max: 1500 },
+    mobil: { min: 3000, max: 3000 },
+  },
+  specialFacility: {
+    motor: { min: 1500, max: 1500, nextHour: { min: 1000, max: 1000 } },
+    mobil: { min: 2000, max: 2000, nextHour: { min: 1500, max: 1500 } },
+  },
+};
+
+const PERWAL_50_2026_SCHEDULE: OffStreetTariffSchedule = {
+  label: "Perwal 50/2026",
+  basis: "Perwal Kota Bandung No. 50/2026",
+  general: OFF_STREET_TARIFFS_PERWAL_50_2026,
+  specialFacility: {
+    motor: { min: 2000, max: 4000 },
+    mobil: { min: 3000, max: 5000, nextHour: { min: 1500, max: 3000 } },
+  },
+};
+
+export function getOffStreetTariffSchedule(at = Date.now()): OffStreetTariffSchedule {
+  return at >= PERWAL_50_2026_EFFECTIVE_AT
+    ? PERWAL_50_2026_SCHEDULE
+    : LEGACY_OFF_STREET_SCHEDULE;
+}
+
 export const TOWING_FEES_PERDA_12_2024 = {
   motor: { tow: 245000, dailyStorage: 136000 },
   mobil: { tow: 525000, dailyStorage: 304000 },
@@ -84,9 +134,14 @@ export function formatRupiah(amount: number): string {
   return `Rp${amount.toLocaleString("id-ID")}`;
 }
 
-export function formatTariffRange(min: number, max: number): string {
+export function formatTariffRange(min: number, max: number, unit = "/jam"): string {
   if (min === max) {
-    return `${formatRupiah(min)}/jam`;
+    return `${formatRupiah(min)}${unit}`;
   }
-  return `${formatRupiah(min)} - ${formatRupiah(max)}/jam`;
+  return `${formatRupiah(min)} - ${formatRupiah(max)}${unit}`;
+}
+
+export function formatHourlyTariff({ min, max, nextHour }: HourlyTariff): string {
+  if (!nextHour) return formatTariffRange(min, max);
+  return `${formatTariffRange(min, max, " jam pertama")} · ${formatTariffRange(nextHour.min, nextHour.max, "/jam berikutnya")}`;
 }

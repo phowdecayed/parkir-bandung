@@ -15,7 +15,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const SITE_URL = "https://parkir-bandung.vercel.app";
 const TITLE = "Parkir Bandung: peta parkir, tarif zona, dan rambu";
 const DESCRIPTION =
-  "Cari tempat parkir terdekat di Kota Bandung, cek tarif zona (Perda 2/2025 dan Perwal 50/2026), dan lihat laporan rambu larangan dari warga.";
+  "Cari tempat parkir terdekat di Kota Bandung, cek tarif parkir yang berlaku, dan lihat laporan rambu larangan dari warga.";
 
 export const viewport: Viewport = {
   themeColor: "#0f766e",

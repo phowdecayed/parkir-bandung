@@ -166,10 +166,9 @@ export async function GET(request: Request) {
       const route = await provider();
       if (route) {
         const distanceMeters = Math.round(route.distance);
-        // Kecepatan jalan kaki perkotaan ~4,2 km/jam (70 m/menit)
         const durationMinutes =
           profile === "foot"
-            ? Math.max(1, Math.round(distanceMeters / 70))
+            ? estimateWalkingMinutes(distanceMeters)
             : Math.max(1, Math.round(route.duration / 60));
 
         const body = {

@@ -18,7 +18,7 @@ Peta interaktif untuk mencari parkir di Kota Bandung: tempat parkir terdekat dar
 | Ruang lingkup                      | Dasar                                                         |
 | ---------------------------------- | ------------------------------------------------------------- |
 | Parkir tepi jalan (tarif per zona) | Perda Kota Bandung No. 2 Tahun 2025                           |
-| Parkir di luar badan jalan         | Perwal Kota Bandung No. 50 Tahun 2026                         |
+| Parkir di luar badan jalan         | [Kepwal 551/Kep.155-Dishub/2023](https://jdih.bandung.go.id/index.php/media/38b480da-b764-4d52-9f9b-1c95e11d96fc#page=6) hingga 25 Desember 2026, lalu Perwal Kota Bandung No. 50 Tahun 2026 mulai 26 Desember 2026 pukul 00.00 WIB |
 | Larangan parkir dan berhenti       | UU No. 22 Tahun 2009 dan Perda Kota Bandung No. 12 Tahun 2024 |
 
 Konstanta tarif ada di `src/lib/regulations.ts`.

@@ -3,7 +3,9 @@ import { BANDUNG_ZONES } from "@/data/bandung-seed";
 import { detectZoneAtPoint, isWithinBandungBounds } from "@/lib/geo";
 import type { ReportStatus } from "@/lib/upload-validation";
 import {
-  OFF_STREET_TARIFFS_PERWAL_50_2026,
+  getOffStreetTariffSchedule,
+  type HourlyTariff,
+  type OffStreetTariffSchedule,
   ZONE_METADATA,
   type VehicleType,
   type ZoneId,
@@ -59,23 +61,24 @@ export interface ParkingReport {
   createdAt: string;
 }
 
-export interface TariffReference {
-  /** Batas bawah dan atas tarif acuan per jam; null bila tidak ada acuan resmi. */
-  min: number;
-  max: number;
+export interface TariffReference extends HourlyTariff {
   basis: string;
 }
 
 /**
  * Tarif acuan per jam:
  * - tepi jalan: tarif zona Perda Kota Bandung 2/2025;
- * - gedung/pelataran: kisaran Perwal 50/2026;
+ * - gedung/pelataran: tarif sesuai jadwal berlaku dan golongan fasilitas;
  * - informal: tidak ada acuan resmi.
  */
 export function referenceTariff(
   zoneId: ZoneId | null,
   placeKind: PlaceKind,
   vehicle: VehicleType,
+  { name = "", schedule = getOffStreetTariffSchedule() }: {
+    name?: string;
+    schedule?: OffStreetTariffSchedule;
+  } = {},
 ): TariffReference | null {
   if (placeKind === "informal") return null;
   if (placeKind === "tepi_jalan") {
@@ -85,21 +88,21 @@ export function referenceTariff(
       vehicle === "motor" ? zone.motorRatePerHour : zone.mobilRatePerHour;
     return { min: rate, max: rate, basis: "Perda Kota Bandung No. 2/2025" };
   }
-  const off = OFF_STREET_TARIFFS_PERWAL_50_2026[vehicle];
-  return {
-    min: off.min,
-    max: off.max,
-    basis: "Perwal Kota Bandung No. 50/2026",
-  };
+  const rates = facilityGroupByName(name) ? schedule.specialFacility : schedule.general;
+  return { ...rates[vehicle], basis: schedule.basis };
 }
 
-export function evaluateTariff(input: {
-  zoneId: ZoneId | null;
-  placeKind: PlaceKind;
-  fee: FeeKind;
-  motorRate: number | null;
-  mobilRate: number | null;
-}): TariffVerdict {
+export function evaluateTariff(
+  input: {
+    zoneId: ZoneId | null;
+    placeKind: PlaceKind;
+    fee: FeeKind;
+    motorRate: number | null;
+    mobilRate: number | null;
+    name?: string;
+  },
+  schedule = getOffStreetTariffSchedule(),
+): TariffVerdict {
   if (input.fee === "free") return "gratis";
   if (input.fee === "unknown") return "belum_ada_tarif";
   if (input.motorRate === null && input.mobilRate === null)
@@ -112,7 +115,10 @@ export function evaluateTariff(input: {
   ];
   for (const [rate, vehicle] of checks) {
     if (rate === null) continue;
-    const ref = referenceTariff(input.zoneId, input.placeKind, vehicle);
+    const ref = referenceTariff(input.zoneId, input.placeKind, vehicle, {
+      name: input.name,
+      schedule,
+    });
     if (ref && rate > ref.max) return "melebihi";
   }
   return "sesuai";
@@ -237,6 +243,7 @@ export function buildParkingReport(
   id: string,
 ): ParkingReport {
   const zoneId = zoneIdAt(input.lat, input.lng);
+  const createdAt = new Date();
   return {
     id,
     kind: input.kind,
@@ -249,18 +256,15 @@ export function buildParkingReport(
     motorRate: input.motorRate,
     mobilRate: input.mobilRate,
     spotId: input.spotId,
-    verdict: evaluateTariff({
-      zoneId,
-      placeKind: input.placeKind,
-      fee: input.fee,
-      motorRate: input.motorRate,
-      mobilRate: input.mobilRate,
-    }),
+    verdict: evaluateTariff(
+      { ...input, zoneId },
+      getOffStreetTariffSchedule(createdAt.getTime()),
+    ),
     notes: input.notes,
     confirmationsCount: 1,
     removalsCount: 0,
     status: "pending",
-    createdAt: new Date().toISOString(),
+    createdAt: createdAt.toISOString(),
   };
 }
 
@@ -418,8 +422,12 @@ const FACILITY_PATTERNS: [FacilityGroup, RegExp][] = [
 /** Dikenali dari nama tempat; hanya untuk gedung dan pelataran (di luar badan jalan). */
 export function spotFacilityGroup(spot: ParkingSpot): FacilityGroup | null {
   if (spotPlaceKind(spot) === "tepi_jalan") return null;
+  return facilityGroupByName(spot.name);
+}
+
+function facilityGroupByName(name: string): FacilityGroup | null {
   for (const [group, pattern] of FACILITY_PATTERNS) {
-    if (pattern.test(spot.name)) return group;
+    if (pattern.test(name)) return group;
   }
   return null;
 }

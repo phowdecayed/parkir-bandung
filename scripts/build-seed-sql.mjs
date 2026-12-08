@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
 
 // Load TS modules via esbuild/vite or simple ts-node? Node 24 supports strip-types,
 // but path aliases (@/) need resolution. Let's use vite's ssrLoadModule!
@@ -32,10 +31,13 @@ async function main() {
     const seedMod = await server.ssrLoadModule("/src/data/bandung-seed.ts");
     const osmMod = await server.ssrLoadModule("/src/data/osm-spots.ts");
     const regMod = await server.ssrLoadModule("/src/lib/regulations.ts");
+    const reportMod = await server.ssrLoadModule("/src/lib/parking-reports.ts");
 
     const { BANDUNG_ZONES, BANDUNG_RESTRICTED_CORRIDORS, INITIAL_COMMUNITY_REPORTS } = seedMod;
     const { ALL_PARKING_SPOTS } = osmMod;
-    const { ZONE_METADATA } = regMod;
+    const { getOffStreetTariffSchedule, ZONE_METADATA } = regMod;
+    const { referenceTariff, spotPlaceKind } = reportMod;
+    const tariffSchedule = getOffStreetTariffSchedule();
 
     const lines = [
       "-- Auto-generated from local src/data/* (latest Bandung zones, spots, OSM parking, corridors, and seed reports)",
@@ -63,9 +65,13 @@ async function main() {
 
     for (const s of ALL_PARKING_SPOTS) {
       const cat = mapCategory(s.category);
+      const placeKind = spotPlaceKind(s);
+      const options = { name: s.name, schedule: tariffSchedule };
+      const motor = s.isFree ? null : referenceTariff(s.zoneId, placeKind, "motor", options);
+      const mobil = s.isFree ? null : referenceTariff(s.zoneId, placeKind, "mobil", options);
       lines.push(
         `INSERT INTO public.parking_spots (name, category, zone_id, address, lat, lng, motor_rate_min, motor_rate_max, mobil_rate_min, mobil_rate_max, has_vip, has_valet, is_verified, legal_basis, notes)` +
-          ` VALUES (${sqlStr(s.name)}, ${sqlStr(cat)}, ${sqlStr(s.zoneId)}, ${sqlStr(s.address)}, ${s.lat}, ${s.lng}, ${s.motorRateMin}, ${s.motorRateMax}, ${s.mobilRateMin}, ${s.mobilRateMax}, ${Boolean(s.hasVip)}, ${Boolean(s.hasValet)}, ${Boolean(s.isVerified)}, ${sqlStr(s.legalBasis)}, ${sqlStr(s.notes ?? null)});`
+          ` VALUES (${sqlStr(s.name)}, ${sqlStr(cat)}, ${sqlStr(s.zoneId)}, ${sqlStr(s.address)}, ${s.lat}, ${s.lng}, ${motor?.min ?? 0}, ${motor?.max ?? 0}, ${mobil?.min ?? 0}, ${mobil?.max ?? 0}, ${Boolean(s.hasVip)}, ${Boolean(s.hasValet)}, ${Boolean(s.isVerified)}, ${sqlStr(s.legalBasis)}, ${sqlStr(s.notes ?? null)});`
       );
     }
 
