@@ -3,6 +3,7 @@
 import { DEFAULT_SIGN_EXTENT_M, signExtentLine } from "@/lib/sign-extent";
 import {
   PLACE_KIND_SHORT,
+  formatParkingSpotTariff,
   spotPlaceKind,
   spotSourceLabel,
 } from "@/lib/parking-reports";
@@ -14,7 +15,8 @@ import { KOTA_BANDUNG_BOUNDARY } from "@/lib/geo";
 import zoneStreets from "@/data/zone-streets.json";
 import zoneAreas from "@/data/zone-areas.json";
 import type { RestrictedCorridor, SignReportRecord } from "@/data/bandung-seed";
-import { ZONE_METADATA, formatRupiah, type ZoneId } from "@/lib/regulations";
+import { ZONE_METADATA, formatRupiah, type VehicleType, type ZoneId } from "@/lib/regulations";
+import { useOffStreetTariffSchedule } from "@/lib/use-off-street-tariff-schedule";
 
 // Turbopack tidak otomatis menemukan web worker MapLibre; tanpa ini source GeoJSON
 // (zona, koridor, rute) tidak pernah dimuat ("Worker failed to load").
@@ -53,6 +55,7 @@ interface ParkingMapProps {
   focusParking: boolean;
   /** Semua parkir lain di sekitar (selain pin utama), digambar sebagai ikon kecil yang bisa diklik. */
   nearbySpots: ParkingSpot[];
+  vehicle: VehicleType;
   onPickNearby: (spotId: string) => void;
   /** Kaki rute yang sudah siap: jalan kaki (parkir -> tujuan) dan/atau berkendara (lokasi saya -> parkir) */
   routeLegs: ActiveMapRoute[];
@@ -185,6 +188,7 @@ export function ParkingMap({
   selectedSpotId,
   focusParking,
   nearbySpots,
+  vehicle,
   onPickNearby,
   routeLegs,
   origin,
@@ -200,7 +204,13 @@ export function ParkingMap({
     marker: maplibregl.Marker;
     button: HTMLButtonElement;
   }>());
-  const nearbyPopupRef = useRef<maplibregl.Popup | null>(null);
+  const nearbyPopupRef = useRef<{
+    popup: maplibregl.Popup;
+    spotId: string;
+    tariff: HTMLParagraphElement;
+  } | null>(null);
+  const nearbyTariffTextRef = useRef<(spotId: string) => string | undefined>(() => undefined);
+  const tariffSchedule = useOffStreetTariffSchedule();
   const destMarkerRef = useRef<maplibregl.Marker | null>(null);
   const originMarkerRef = useRef<maplibregl.Marker | null>(null);
   const onMapClickRef = useRef(onMapClick);
@@ -217,6 +227,22 @@ export function ParkingMap({
     focusParkingRef.current = focusParking;
     desktopPanelExpandedRef.current = desktopPanelExpanded;
   });
+
+  useEffect(() => {
+    const vehicleLabel = vehicle === "motor" ? "Motor" : "Mobil";
+    function getTariffText(spotId: string) {
+      const spot = nearbySpots.find(({ id }) => id === spotId);
+      return spot && `${vehicleLabel} · ${formatParkingSpotTariff(spot, vehicle, tariffSchedule)}`;
+    }
+
+    nearbyTariffTextRef.current = getTariffText;
+    const open = nearbyPopupRef.current;
+    if (open?.popup.isOpen()) {
+      const text = getTariffText(open.spotId);
+      if (text) open.tariff.textContent = text;
+      else open.popup.remove();
+    }
+  }, [nearbySpots, vehicle, tariffSchedule]);
   const [mapReady, setMapReady] = useState(false);
   const [mobileInsets, setMobileInsets] = useState<MobileMapInsets | null>(null);
 
@@ -626,11 +652,17 @@ export function ParkingMap({
           note.textContent = String(props.note);
           box.appendChild(note);
         }
-        nearbyPopupRef.current?.remove();
-        nearbyPopupRef.current = new maplibregl.Popup({ offset: 14, closeButton: false })
+        const tariff = document.createElement("p");
+        tariff.className = "mt-2 border-t pt-1.5 font-semibold";
+        tariff.textContent = nearbyTariffTextRef.current(id) ?? "Tarif belum diketahui";
+        box.appendChild(tariff);
+
+        nearbyPopupRef.current?.popup.remove();
+        const popup = new maplibregl.Popup({ offset: 14, closeButton: false })
           .setLngLat(geom.coordinates as [number, number])
           .setDOMContent(box)
           .addTo(map);
+        nearbyPopupRef.current = { popup, spotId: id, tariff };
         onPickNearbyRef.current(id);
       });
       map.on("mouseenter", "nearby-parking", () => {
@@ -884,7 +916,7 @@ export function ParkingMap({
     };
     updateOpacity();
     if (focusParking) {
-      nearbyPopupRef.current?.remove();
+      nearbyPopupRef.current?.popup.remove();
       map.getCanvas().style.cursor = "";
     }
     reducedMotion.addEventListener("change", updateOpacity);

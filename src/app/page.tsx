@@ -553,8 +553,9 @@ export default function HomePage() {
         selectedSpotId={selectedSpotId}
         focusParking={preferredSpotId != null && selectedSpotId === preferredSpotId}
         nearbySpots={spotsForVehicle}
+        vehicle={vehicle}
         onPickNearby={(id) => {
-          if (!destination) return; // tanpa tujuan, ikon hanya menampilkan popup nama
+          if (!destination) return;
           setPreferredSpotId(id);
           setMobileExpanded(true);
         }}

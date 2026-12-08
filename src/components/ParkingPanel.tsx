@@ -26,7 +26,7 @@ import type { SignReportRecord } from "@/data/bandung-seed";
 import {
   FACILITY_GROUP_LABEL,
   PLACE_KIND_SHORT,
-  referenceTariff,
+  formatParkingSpotTariff,
   spotFacilityGroup,
   spotPlaceKind,
   type PlaceKind,
@@ -35,7 +35,6 @@ import { computeReportTrust } from "@/lib/upload-validation";
 import {
   formatHourlyTariff,
   formatRupiah,
-  formatTariffRange,
   getOnStreetZoneTariff,
   TOWING_FEES_PERDA_12_2024,
   ZONE_METADATA,
@@ -280,21 +279,7 @@ export function ParkingPanel({
             const isOsm = spot.source === "osm" || spot.source === "community";
             const placeKind = spotPlaceKind(spot);
             const facilityGroup = spotFacilityGroup(spot);
-            const reference = spot.tariffKnown === false && !spot.isFree
-              ? referenceTariff(spot.zoneId, placeKind, vehicle, {
-                  name: spot.name,
-                  schedule: tariffSchedule,
-                })
-              : null;
-            const rateText = spot.isFree
-              ? "Gratis"
-              : reference
-                ? `Acuan ${formatHourlyTariff(reference)}`
-                : spot.tariffKnown === false
-                  ? "Tarif belum diketahui"
-                  : vehicle === "motor"
-                    ? formatTariffRange(spot.motorRateMin, spot.motorRateMax)
-                    : formatTariffRange(spot.mobilRateMin, spot.mobilRateMax);
+            const rateText = formatParkingSpotTariff(spot, vehicle, tariffSchedule);
             const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lng}`;
 
             return (

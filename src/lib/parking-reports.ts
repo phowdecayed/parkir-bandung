@@ -3,6 +3,8 @@ import { BANDUNG_ZONES } from "@/data/bandung-seed";
 import { detectZoneAtPoint, isWithinBandungBounds } from "@/lib/geo";
 import type { ReportStatus } from "@/lib/upload-validation";
 import {
+  formatHourlyTariff,
+  formatTariffRange,
   getOffStreetTariffSchedule,
   type HourlyTariff,
   type OffStreetTariffSchedule,
@@ -90,6 +92,29 @@ export function referenceTariff(
   }
   const rates = facilityGroupByName(name) ? schedule.specialFacility : schedule.general;
   return { ...rates[vehicle], basis: schedule.basis };
+}
+
+export function formatParkingSpotTariff(
+  spot: ParkingSpot,
+  vehicle: VehicleType,
+  schedule: OffStreetTariffSchedule,
+): string {
+  if (spot.isFree) return "Gratis";
+
+  const [min, max] = vehicle === "motor"
+    ? [spot.motorRateMin, spot.motorRateMax]
+    : [spot.mobilRateMin, spot.mobilRateMax];
+  if (spot.tariffKnown !== false && max > 0) {
+    return formatTariffRange(min, max);
+  }
+
+  const reference = referenceTariff(spot.zoneId, spotPlaceKind(spot), vehicle, {
+    name: spot.name,
+    schedule,
+  });
+  return reference
+    ? `Acuan ${formatHourlyTariff(reference)}`
+    : "Tarif belum diketahui";
 }
 
 export function evaluateTariff(

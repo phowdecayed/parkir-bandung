@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateTariff,
+  formatParkingSpotTariff,
   referenceTariff,
   spotFacilityGroup,
   spotPlaceKind,
@@ -120,6 +121,23 @@ describe("jenis tempat parkir dan golongan fasilitas", () => {
     expect(spotPlaceKind({ ...base, name: "A", category: "osm_lot" })).toBe(
       "pelataran",
     );
+  });
+
+  it("membedakan tarif yang dilaporkan, gratis, dan acuan per kendaraan", () => {
+    const schedule = getOffStreetTariffSchedule(Date.parse("2026-12-25T16:59:59.999Z"));
+    const spot = {
+      ...base,
+      name: "Parkir warga",
+      category: "osm_lot",
+      source: "community",
+      tariffKnown: true,
+      motorRateMin: 2000,
+      motorRateMax: 2000,
+    } as const;
+
+    expect(formatParkingSpotTariff(spot, "motor", schedule)).toBe("Rp2.000/jam");
+    expect(formatParkingSpotTariff(spot, "mobil", schedule)).toBe("Acuan Rp3.000/jam");
+    expect(formatParkingSpotTariff({ ...spot, isFree: true }, "mobil", schedule)).toBe("Gratis");
   });
 
   it("mengenali simpul, pendidikan, dan kesehatan dari nama, bukan tepi jalan", () => {
