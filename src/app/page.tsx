@@ -3,7 +3,7 @@
 import { ALL_PARKING_SPOTS } from "@/data/osm-spots";
 import { DISHUB_STREET_PARKING_SPOTS } from "@/data/dishub-spots";
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -101,8 +101,11 @@ export default function HomePage() {
   // Belum ada tujuan di awal: peta menampilkan seluruh kota dan pengguna memilih sendiri.
   const [destination, setDestination] = useState<Destination | null>(null);
   const [vehicle, setVehicle] = useState<VehicleType>("mobil");
-  // undefined memilih parkir otomatis, null berarti pengguna menutup rute.
-  const [preferredSpotId, setPreferredSpotId] = useState<string | null>();
+  const [parkingSelection, setParkingSelection] = useState<{
+    id: string;
+    showRoute: boolean;
+  } | null>(null);
+  const preferredSpotId = parkingSelection?.id ?? null;
   // Titik awal pengguna (opsional) dipisah dari tujuan. Hasil tiap kaki rute disimpan
   // bersama kunci permintaannya; status loading/error diturunkan dengan membandingkan
   // kunci, tanpa setState sinkron di dalam effect.
@@ -113,6 +116,7 @@ export default function HomePage() {
   } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const locationRequestId = useRef(0);
   const [walkResult, setWalkResult] = useState<LegResult | null>(null);
   const [driveResult, setDriveResult] = useState<LegResult | null>(null);
   const [walkingDistances, setWalkingDistances] = useState<{
@@ -121,9 +125,8 @@ export default function HomePage() {
   } | null>(null);
   const [showZones, setShowZones] = useState(false);
   const [desktopPanelExpanded, setDesktopPanelExpanded] = useState(true);
-  const [mobileExpanded, setMobileExpanded] = useState(true);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const [editingMobileTrip, setEditingMobileTrip] = useState(false);
-  const mobilePlannerVisible = !origin || !destination || editingMobileTrip;
   const mobileMapAreaRef = useRef<HTMLDivElement>(null);
   const [reports, setReports] = useState<SignReportRecord[]>(
     INITIAL_COMMUNITY_REPORTS,
@@ -164,38 +167,50 @@ export default function HomePage() {
 
   function handleClearDestination() {
     setDestination(null);
-    setPreferredSpotId(undefined);
+    setParkingSelection(null);
   }
 
   function handleSelectDestination(next: Destination) {
     setDestination(next);
-    setPreferredSpotId(undefined);
+    setParkingSelection(null);
     setMobileExpanded(true);
     setEditingMobileTrip(false);
   }
 
-  function handleSelectOrigin(next: Destination) {
+  function cancelLocationRequest() {
+    locationRequestId.current += 1;
+    setLocating(false);
     setGeoError(null);
+  }
+
+  function handleSelectOrigin(next: Destination) {
+    cancelLocationRequest();
     setOrigin({ lat: next.lat, lng: next.lng, label: next.name });
     setEditingMobileTrip(false);
   }
 
+  function handleClearOrigin() {
+    cancelLocationRequest();
+    setOrigin(null);
+  }
+
   function handleReset() {
     handleClearDestination();
-    setOrigin(null);
-    setGeoError(null);
+    handleClearOrigin();
     setKindFilter("semua");
   }
 
-  function handleLocate() {
+  const handleLocate = useCallback(() => {
     setGeoError(null);
     if (!navigator.geolocation) {
       setGeoError("Browser tidak mendukung geolokasi.");
       return;
     }
+    const requestId = ++locationRequestId.current;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (requestId !== locationRequestId.current) return;
         setLocating(false);
         setOrigin({
           lat: pos.coords.latitude,
@@ -205,6 +220,7 @@ export default function HomePage() {
         setEditingMobileTrip(false);
       },
       (err) => {
+        if (requestId !== locationRequestId.current) return;
         setLocating(false);
         setGeoError(
           err.code === err.PERMISSION_DENIED
@@ -214,7 +230,17 @@ export default function HomePage() {
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );
-  }
+  }, []);
+
+  useEffect(() => {
+    // Jadwalkan satu permintaan setelah halaman siap, termasuk saat Strict Mode
+    // menjalankan ulang setup dan cleanup awal.
+    const timer = window.setTimeout(handleLocate, 0);
+    return () => {
+      window.clearTimeout(timer);
+      locationRequestId.current += 1;
+    };
+  }, [handleLocate]);
 
   useEffect(() => {
     fetch("/api/reports")
@@ -352,16 +378,15 @@ export default function HomePage() {
     }
     return spots;
   }, [rankedSpots, pickedSpot]);
-  const selectedSpot =
-    preferredSpotId === null
-      ? null
-      : (pickedSpot ?? (metricsLoading ? null : displaySpots[0]) ?? null);
-  const selectedSpotId = selectedSpot?.id ?? null;
+  const selectedSpotId = pickedSpot?.id ?? null;
+  const routeSpot = parkingSelection?.showRoute ? pickedSpot : undefined;
+  const routeSpotId = routeSpot?.id ?? null;
+  const mobilePlannerVisible = !routeSpot || !origin || editingMobileTrip;
   const originKey = origin ? `${origin.lat},${origin.lng}` : null;
-  const walkKey = selectedSpotId ? `${destKey}|${selectedSpotId}|foot` : null;
+  const walkKey = routeSpotId ? `${destKey}|${routeSpotId}|foot` : null;
   const driveKey =
-    selectedSpotId && originKey
-      ? `${originKey}|${selectedSpotId}|driving`
+    routeSpotId && originKey
+      ? `${originKey}|${routeSpotId}|driving`
       : null;
 
   const walkStatus = legStatus(walkKey, walkResult);
@@ -387,51 +412,79 @@ export default function HomePage() {
     [routeLoading, walkResult, driveResult, walkKey, driveKey],
   );
 
-  const routeSlot = selectedSpot ? (
-    <RouteSummary
-      spotName={selectedSpot.name}
-      destinationName={destination?.name ?? "tujuan"}
-      originLabel={origin?.label ?? null}
-      vehicle={vehicle}
-      locating={locating}
-      drive={drive}
-      walk={walk}
-      onLocate={handleLocate}
-      onClose={() => setPreferredSpotId(null)}
-    />
-  ) : null;
+  function selectParking(id: string) {
+    setParkingSelection((current) =>
+      current?.id === id ? current : { id, showRoute: false },
+    );
+  }
+
+  function openParkingRoute(id: string) {
+    setParkingSelection({ id, showRoute: true });
+    setEditingMobileTrip(false);
+  }
+
+  function closeParkingRoute() {
+    setParkingSelection((current) => current && { ...current, showRoute: false });
+  }
+
+  const routeSlot = (triggerId: string) =>
+    routeSpot && (
+      <RouteSummary
+        spotName={routeSpot.name}
+        destinationName={destination?.name ?? "tujuan"}
+        originLabel={origin?.label ?? null}
+        vehicle={vehicle}
+        locating={locating}
+        drive={drive}
+        walk={walk}
+        onLocate={handleLocate}
+        onClose={closeParkingRoute}
+        triggerId={triggerId}
+      />
+    );
 
   const routePanelProps = {
     kindFilter,
-    onKindFilterChange: setKindFilter,
+    onKindFilterChange: (kind: PlaceKind | "semua") => {
+      setKindFilter(kind);
+      setParkingSelection(null);
+    },
+    onVehicleChange: (nextVehicle: VehicleType) => {
+      setVehicle(nextVehicle);
+      setParkingSelection(null);
+    },
+    onSelectSpot: selectParking,
+    onOpenRoute: openParkingRoute,
+    onCloseRoute: closeParkingRoute,
     metricsLoading,
     routeSlot,
+    routeSpotId,
     routeLoading,
     onReportTariff: (spotId: string) => setReportDialog({ open: true, spotId }),
     footerSlot: <ParkingReportFeed />,
   };
 
   const sheetTitle = (() => {
-    if (!selectedSpot) {
+    if (!routeSpot) {
       return destination
         ? `${displaySpots.length} parkir terdekat`
         : "Pilih tujuan untuk melihat parkir";
     }
     if (routeLoading) return "Menghitung rute…";
     if (walk.route && drive.route) {
-      return `Total ± ${walk.route.durationMinutes + drive.route.durationMinutes} mnt · ${selectedSpot.name}`;
+      return `Total ± ${walk.route.durationMinutes + drive.route.durationMinutes} mnt · ${routeSpot.name}`;
     }
     if (walk.route) return `Parkir → tujuan · ${formatLeg(walk.route)}`;
-    return selectedSpot.name;
+    return routeSpot.name;
   })();
 
   // Kaki jalan kaki: parkir -> tujuan
   useEffect(() => {
-    if (!selectedSpotId || !destination) return;
-    const spot = parkingCandidates.find((s) => s.id === selectedSpotId);
+    if (!routeSpotId || !destination) return;
+    const spot = parkingCandidates.find((s) => s.id === routeSpotId);
     if (!spot) return;
     let cancelled = false;
-    const key = `${destination.lat},${destination.lng}|${selectedSpotId}|foot`;
+    const key = `${destination.lat},${destination.lng}|${routeSpotId}|foot`;
     fetchLeg(spot, destination, "foot").then((data) => {
       if (cancelled) return;
       setWalkResult({
@@ -450,15 +503,15 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedSpotId, destination, parkingCandidates]);
+  }, [routeSpotId, destination, parkingCandidates]);
 
   // Kaki berkendara: lokasi pengguna -> parkir (hanya parkir terpilih, hanya bila lokasi aktif)
   useEffect(() => {
-    if (!selectedSpotId || !origin) return;
-    const spot = parkingCandidates.find((s) => s.id === selectedSpotId);
+    if (!routeSpotId || !origin) return;
+    const spot = parkingCandidates.find((s) => s.id === routeSpotId);
     if (!spot) return;
     let cancelled = false;
-    const key = `${origin.lat},${origin.lng}|${selectedSpotId}|driving`;
+    const key = `${origin.lat},${origin.lng}|${routeSpotId}|driving`;
     fetchLeg(origin, spot, "driving").then((data) => {
       if (cancelled) return;
       setDriveResult({
@@ -477,7 +530,7 @@ export default function HomePage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedSpotId, origin, parkingCandidates]);
+  }, [routeSpotId, origin, parkingCandidates]);
 
   const visibleReports = useMemo(
     () =>
@@ -551,19 +604,19 @@ export default function HomePage() {
         reports={visibleReports}
         destination={destination}
         selectedSpotId={selectedSpotId}
-        focusParking={preferredSpotId != null && selectedSpotId === preferredSpotId}
+        focusParking={routeSpotId !== null}
         nearbySpots={spotsForVehicle}
         vehicle={vehicle}
         onPickNearby={(id) => {
           if (!destination) return;
-          setPreferredSpotId(id);
+          selectParking(id);
           setMobileExpanded(true);
         }}
         routeLegs={routeLegs}
-        origin={origin}
+        origin={routeSpotId ? origin : null}
         showZones={showZones}
         onSelectSpot={(id) => {
-          setPreferredSpotId(id);
+          selectParking(id);
           setMobileExpanded(true);
         }}
         onMapClick={(lat, lng) => {
@@ -625,6 +678,7 @@ export default function HomePage() {
               </p>
             </div>
             <TripPlanner
+              showOrigin={routeSpotId !== null}
               destinationName={destination?.name ?? ""}
               destinationKey={destKey}
               originLabel={origin?.label ?? null}
@@ -632,7 +686,7 @@ export default function HomePage() {
               locating={locating}
               geoError={geoError}
               onLocate={handleLocate}
-              onClearOrigin={() => setOrigin(null)}
+              onClearOrigin={handleClearOrigin}
               onClearDestination={handleClearDestination}
               onReset={handleReset}
               onSelectDestination={handleSelectDestination}
@@ -646,10 +700,8 @@ export default function HomePage() {
               destinationName={destination?.name ?? "Belum ada tujuan"}
               zoneId={detectedZone?.id ?? null}
               vehicle={vehicle}
-              onVehicleChange={setVehicle}
               spots={displaySpots}
               selectedSpotId={selectedSpotId}
-              onSelectSpot={setPreferredSpotId}
               nearbyWarnings={nearbyWarnings}
               nearbyReports={nearbyReports}
               ratedReportIds={ratedReportIds}
@@ -676,7 +728,7 @@ export default function HomePage() {
                 unoptimized
               />
             )}
-            {origin && destination && (
+            {routeSpot && origin && destination && (
               <button
                 type="button"
                 aria-controls="pemilih-perjalanan-mobile"
@@ -717,6 +769,7 @@ export default function HomePage() {
             className="mt-2"
           >
             <TripPlanner
+              showOrigin={routeSpotId !== null}
               destinationName={destination?.name ?? ""}
               destinationKey={destKey}
               originLabel={origin?.label ?? null}
@@ -724,7 +777,7 @@ export default function HomePage() {
               locating={locating}
               geoError={geoError}
               onLocate={handleLocate}
-              onClearOrigin={() => setOrigin(null)}
+              onClearOrigin={handleClearOrigin}
               onClearDestination={handleClearDestination}
               onReset={handleReset}
               onSelectDestination={handleSelectDestination}
@@ -749,10 +802,8 @@ export default function HomePage() {
             destinationName={destination?.name ?? "Belum ada tujuan"}
             zoneId={detectedZone?.id ?? null}
             vehicle={vehicle}
-            onVehicleChange={setVehicle}
             spots={displaySpots}
             selectedSpotId={selectedSpotId}
-            onSelectSpot={setPreferredSpotId}
             nearbyWarnings={nearbyWarnings}
             nearbyReports={nearbyReports}
             ratedReportIds={ratedReportIds}

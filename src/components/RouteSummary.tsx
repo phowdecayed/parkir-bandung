@@ -30,6 +30,7 @@ interface RouteSummaryProps {
   walk: LegState;
   onLocate: () => void;
   onClose: () => void;
+  triggerId: string;
 }
 
 function LegResult({
@@ -79,6 +80,7 @@ export function RouteSummary({
   walk,
   onLocate,
   onClose,
+  triggerId,
 }: RouteSummaryProps) {
   const hasOrigin = originLabel !== null;
   const vehicleLabel = vehicle === "motor" ? "Motor" : "Mobil";
@@ -92,7 +94,7 @@ export function RouteSummary({
       role="region"
       aria-label="Rute ke tujuan"
       aria-live="polite"
-      className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-background p-3 shadow-sm md:sticky md:top-0 md:z-10 md:shadow-md"
+      className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-background p-3 shadow-sm"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -109,7 +111,10 @@ export function RouteSummary({
           type="button"
           variant="ghost"
           size="icon-sm"
-          onClick={onClose}
+          onClick={() => {
+            document.getElementById(triggerId)?.focus();
+            onClose();
+          }}
           aria-label="Tutup rute"
           className="-mr-1 -mt-1 shrink-0"
         >

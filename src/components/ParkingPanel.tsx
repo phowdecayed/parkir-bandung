@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useId } from "react";
 import { spotSourceLabel } from "@/lib/parking-reports";
 import {
   AlertTriangle,
@@ -53,8 +54,11 @@ interface ParkingPanelProps {
   spots: ParkingSpotWithDistance[];
   selectedSpotId: string | null;
   onSelectSpot: (id: string) => void;
+  onOpenRoute: (id: string) => void;
+  onCloseRoute: () => void;
   metricsLoading: boolean;
-  routeSlot: React.ReactNode;
+  routeSlot: (triggerId: string) => React.ReactNode;
+  routeSpotId: string | null;
   routeLoading: boolean;
   nearbyWarnings: string[];
   nearbyReports: SignReportRecord[];
@@ -84,12 +88,15 @@ export function ParkingPanel({
   spots,
   selectedSpotId,
   onSelectSpot,
+  onOpenRoute,
+  onCloseRoute,
   onReportTariff,
   footerSlot,
   kindFilter,
   onKindFilterChange,
   metricsLoading,
   routeSlot,
+  routeSpotId,
   routeLoading,
   nearbyWarnings,
   nearbyReports,
@@ -102,10 +109,35 @@ export function ParkingPanel({
   const towFee = TOWING_FEES_PERDA_12_2024[vehicle].tow;
   const tariffSchedule = useOffStreetTariffSchedule();
   const offStreetRate = tariffSchedule.general[vehicle];
+  const routeId = useId();
+  const routeTriggerId = useId();
+  const focusRoute = useCallback((element: HTMLDivElement | null) => {
+    if (element?.getClientRects().length) element.focus();
+  }, []);
 
   return (
     <div className="flex flex-col gap-3.5">
-      {routeSlot}
+      {/* Nearest Legal Parking Spots */}
+      {hasDestination && (
+        <div className="flex items-center justify-between pt-0.5">
+          <h2 className="text-sm font-semibold text-foreground">
+            Parkir terdekat ({spots.length})
+          </h2>
+          <span
+            className="flex items-center gap-1 text-xs text-muted-foreground"
+            aria-live="polite"
+          >
+            {metricsLoading && <Loader2 aria-hidden="true" className="size-3 animate-spin" />}
+            {metricsLoading
+              ? "Menghitung rute jalan kaki…"
+              : spots.length > 0 && (
+                spots.some((spot) => !spot.estimatedWalk)
+                  ? "Urut jarak jalan kaki"
+                  : "Rute jalan kaki tidak tersedia"
+              )}
+          </span>
+        </div>
+      )}
 
       {/* Vehicle Switcher & Zone Layer Toggle */}
       <div className="flex items-center justify-between gap-2">
@@ -142,63 +174,6 @@ export function ParkingPanel({
         </div>
       </div>
 
-      {/* Compact Zone & Tariff Summary (no nested cards, no clipped badge) */}
-      <Card className="gap-0 py-0">
-        <CardContent className="flex flex-col gap-2.5 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {destinationName}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">
-                {zoneInfo
-                  ? zoneInfo.legalBasis
-                  : hasDestination
-                    ? "Titik ini di luar batas Kota Bandung"
-                    : "Ketik tujuan atau klik titik di peta"}
-              </p>
-            </div>
-            {zoneInfo ? (
-              <span
-                style={{ backgroundColor: zoneInfo.color }}
-                className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-semibold text-white"
-              >
-                {zoneInfo.shortName}
-              </span>
-            ) : hasDestination ? (
-              <Badge variant="outline" className="shrink-0">
-                Luar Zona
-              </Badge>
-            ) : null}
-          </div>
-
-          {zoneInfo && (
-            <>
-              <Separator />
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="flex flex-col">
-                  <span className="text-xs text-muted-foreground">
-                    Tepi Jalan (Perda 2/2025)
-                  </span>
-                  <span className="font-bold text-foreground">
-                    {formatRupiah(getOnStreetZoneTariff(zoneInfo.id, vehicle))}
-                    /jam
-                  </span>
-                </div>
-                <div className="flex flex-col border-l pl-3">
-                  <span className="text-xs text-muted-foreground">
-                    Gedung/Mal ({tariffSchedule.label})
-                  </span>
-                  <span className="font-bold text-primary">
-                    {formatHourlyTariff(offStreetRate)}
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
       {/* Compact No-Parking / No-Stop Warning */}
       {nearbyWarnings.length > 0 && (
         <Alert variant="destructive" className="py-2.5">
@@ -213,28 +188,6 @@ export function ParkingPanel({
             </AlertDescription>
           </div>
         </Alert>
-      )}
-
-      {/* Nearest Legal Parking Spots */}
-      {hasDestination && (
-        <div className="flex items-center justify-between pt-0.5">
-          <h2 className="text-sm font-semibold text-foreground">
-            Parkir terdekat ({spots.length})
-          </h2>
-          <span
-            className="flex items-center gap-1 text-xs text-muted-foreground"
-            aria-live="polite"
-          >
-            {metricsLoading && <Loader2 aria-hidden="true" className="size-3 animate-spin" />}
-            {metricsLoading
-              ? "Menghitung rute jalan kaki…"
-              : spots.length > 0 && (
-                spots.some((spot) => !spot.estimatedWalk)
-                  ? "Urut jarak jalan kaki"
-                  : "Rute jalan kaki tidak tersedia"
-              )}
-          </span>
-        </div>
       )}
 
       {hasDestination && (
@@ -276,6 +229,7 @@ export function ParkingPanel({
         <div className="flex flex-col gap-2.5">
           {spots.map((spot) => {
             const isSelected = spot.id === selectedSpotId;
+            const isRouteOpen = spot.id === routeSpotId;
             const isOsm = spot.source === "osm" || spot.source === "community";
             const placeKind = spotPlaceKind(spot);
             const facilityGroup = spotFacilityGroup(spot);
@@ -380,19 +334,23 @@ export function ParkingPanel({
 
                     <div className="flex items-center gap-1.5">
                       <Button
+                        id={isRouteOpen ? routeTriggerId : undefined}
                         type="button"
-                        variant={isSelected ? "secondary" : "outline"}
+                        variant={isRouteOpen ? "secondary" : "outline"}
                         size="xs"
+                        aria-expanded={isRouteOpen}
+                        aria-controls={isRouteOpen ? routeId : undefined}
                         className="max-md:h-9 max-md:px-3.5"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onSelectSpot(spot.id);
+                          if (isRouteOpen) onCloseRoute();
+                          else onOpenRoute(spot.id);
                         }}
                       >
-                        {isSelected && routeLoading && (
+                        {isRouteOpen && routeLoading && (
                           <Loader2 className="size-3 animate-spin" />
                         )}
-                        Rute Peta
+                        Lihat rute
                       </Button>
                       <Button
                         size="xs"
@@ -426,12 +384,79 @@ export function ParkingPanel({
                       )}
                     </div>
                   </div>
+                  {isRouteOpen && (
+                    <div
+                      id={routeId}
+                      ref={focusRoute}
+                      tabIndex={-1}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {routeSlot(routeTriggerId)}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             );
           })}
         </div>
       )}
+
+      {/* Compact Zone & Tariff Summary (no nested cards, no clipped badge) */}
+      <Card className="gap-0 py-0">
+        <CardContent className="flex flex-col gap-2.5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-foreground">
+                {destinationName}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {zoneInfo
+                  ? zoneInfo.legalBasis
+                  : hasDestination
+                    ? "Titik ini di luar batas Kota Bandung"
+                    : "Ketik tujuan atau klik titik di peta"}
+              </p>
+            </div>
+            {zoneInfo ? (
+              <span
+                style={{ backgroundColor: zoneInfo.color }}
+                className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-semibold text-white"
+              >
+                {zoneInfo.shortName}
+              </span>
+            ) : hasDestination ? (
+              <Badge variant="outline" className="shrink-0">
+                Luar Zona
+              </Badge>
+            ) : null}
+          </div>
+
+          {zoneInfo && (
+            <>
+              <Separator />
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted-foreground">
+                    Tepi Jalan (Perda 2/2025)
+                  </span>
+                  <span className="font-bold text-foreground">
+                    {formatRupiah(getOnStreetZoneTariff(zoneInfo.id, vehicle))}
+                    /jam
+                  </span>
+                </div>
+                <div className="flex flex-col border-l pl-3">
+                  <span className="text-xs text-muted-foreground">
+                    Gedung/Mal ({tariffSchedule.label})
+                  </span>
+                  <span className="font-bold text-primary">
+                    {formatHourlyTariff(offStreetRate)}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       {spots.some((s) => spotPlaceKind(s) !== "tepi_jalan") && (
         <details className="group border bg-muted/25 text-xs">
